@@ -7,10 +7,10 @@
 
 ## 2. Captura y módulo de verificación (27/11–2/12)
 - [ ] Página de captura: imagen, huellas SHA-256 y perceptual, ancla de red y firma del emisor
-- [ ] Reglas bloqueantes `AT-01`, `LE-01`, `OR-01`, `CO-00`, `CP-01` y `PE-01`
-- [ ] Señales `S-CA-01`, `S-CO-01`, `S-EX-01`, `S-AT-02`, `S-OR-02` y `S-CS-01`
-- [ ] Cálculo del ICE con la tabla `reglas v0.1` y el límite por familia
-- [ ] Pruebas: los tres ejemplos de [MARCO-DE-VERIFICACION.md](MARCO-DE-VERIFICACION.md) y la reproducibilidad del cálculo
+- [x] Reglas bloqueantes `AT-01`, `LE-01`, `OR-01`, `CO-00`, `CP-01` y `PE-01`
+- [x] Señales `S-CA-01`, `S-CO-01`, `S-EX-01`, `S-AT-02`, `S-OR-02` y `S-CS-01`
+- [x] Cálculo del ICE con la tabla `reglas v0.1` y el límite por familia
+- [x] Pruebas: los tres ejemplos de [MARCO-DE-VERIFICACION.md](MARCO-DE-VERIFICACION.md) y la reproducibilidad del cálculo
 
 ## 3. Contratos (27/11–1/12)
 - [x] Contrato de verificación: `submit`, `dispute`, `resolve`, `finalize` y `require_verified`

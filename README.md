@@ -4,7 +4,7 @@ Prototipo para verificar el contenido de la evidencia (por ejemplo, la foto de u
 
 Proyecto para **Stellar Codember Perú 2026**.
 
-> **Estado: en construcción.** Los dos contratos están implementados, probados y desplegados en Stellar Testnet. Faltan el módulo que calcula el índice de confianza y la página de captura.
+> **Estado: en construcción.** Los dos contratos están implementados, probados y desplegados en Stellar Testnet, y el módulo que calcula el índice de confianza está implementado y probado. Falta la página de captura, que es la que une las dos partes.
 
 | Contrato en Testnet | ID |
 |---|---|
@@ -38,14 +38,14 @@ Objetivo para la entrega del 4/12/2026:
 - [x] Contrato de escrow de ejemplo que consulta el resultado antes de pagar
 - [x] Despliegue en Stellar Testnet, con IDs y transacciones en `docs/evidencia/`
 - [x] Pruebas automáticas de los contratos (15)
-- [ ] Módulo TypeScript con las reglas bloqueantes y el cálculo del ICE para **imágenes**
+- [x] Módulo TypeScript con las reglas bloqueantes y el cálculo del ICE para **imágenes** (21 pruebas)
 - [ ] Página de captura firmada con ancla de red
 - [ ] Video de la demo
 
 Queda fuera del prototipo: audio y video, varios verificadores con quórum, depósitos de verificador y árbitro, panel de árbitros, calibración de la tabla de señales, red principal y auditoría.
 
 ## Cómo ejecutarlo
-Requiere Docker y Bash. No hace falta instalar Rust ni el CLI de Stellar.
+**Contratos.** Requiere Docker y Bash. No hace falta instalar Rust ni el CLI de Stellar.
 
 ```bash
 bash scripts/contratos.sh test      # corre las 15 pruebas
@@ -55,11 +55,19 @@ bash scripts/contratos.sh script scripts/demo-testnet.sh   # despliega y recorre
 
 El último comando crea cuentas de prueba en Testnet. Sus claves quedan en un volumen de Docker, fuera del repositorio.
 
+**Módulo de verificación.** Requiere Node.js 24 o superior. No tiene dependencias.
+
+```bash
+cd verificador
+npm test                            # corre las 21 pruebas
+```
+
 ## Limitaciones
 - El ICE estima confianza; no prueba que un hecho haya ocurrido.
 - La captura firmada prueba cuándo se firmó la imagen, no qué había delante de la cámara.
 - Los valores de la tabla de señales son iniciales y no están calibrados con datos reales.
 - El verificador y el árbitro son roles de confianza en el prototipo.
+- El módulo no decodifica imágenes ni valida manifiestos C2PA: recibe los píxeles y el resultado de C2PA ya procesados.
 - Este proyecto toma ideas de ALCOA+ y GAMP 5. No es una certificación ni una validación regulatoria.
 - Solo Stellar Testnet y tokens de prueba.
 

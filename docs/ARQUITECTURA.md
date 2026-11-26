@@ -16,7 +16,7 @@ flowchart LR
 |---|---|---|---|
 | Contrato de verificación ([código](../contracts/verificacion/src/lib.rs)) | Testnet | Roles, política por nivel, fianza proporcional, plazo, disputa y consulta | Implementado y desplegado |
 | Escrow de ejemplo ([código](../contracts/escrow-ejemplo/src/lib.rs)) | Testnet | Consulta el contrato de verificación antes de liberar un pago | Implementado y desplegado |
-| Módulo de verificación (TypeScript) | Verificador, fuera de la red | Reglas bloqueantes y cálculo determinista del ICE | Pendiente |
+| Módulo de verificación ([código](../verificador/src)) | Verificador, fuera de la red | Huellas, firma de la captura, reglas bloqueantes y cálculo determinista del ICE | Implementado |
 | Página de captura (web) | Dispositivo del emisor | Toma la imagen, calcula las huellas, incluye el ancla de red y firma el registro | Pendiente |
 
 Los contratos están escritos en Rust con `soroban-sdk` 30. IDs y transacciones: [evidencia/TESTNET.md](evidencia/TESTNET.md).

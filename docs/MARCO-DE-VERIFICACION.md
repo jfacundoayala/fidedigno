@@ -107,10 +107,11 @@ Toman los principios de integridad de datos ALCOA+. Si una falla, la evidencia s
 
 | Principio | Regla | ID |
 |---|---|---|
-| Atribuible | La captura está firmada por un emisor registrado en el contrato | `AT-01` |
+| Atribuible | El envío lo firma un emisor registrado en el contrato. Si hay captura firmada, es de esa misma cuenta | `AT-01` |
 | Legible | El archivo es una imagen válida y decodificable | `LE-01` |
+| Captura | Si hay captura firmada, su firma es válida y corresponde al archivo recibido | `S-CA-01` |
 | Original | No existe una imagen similar ya usada (huella perceptual dentro del umbral) | `OR-01` |
-| Contemporáneo | El ancla de red está dentro del margen de ledgers permitido | `CO-00` |
+| Contemporáneo | Si hay captura firmada, su ancla coincide con un ledger de la red y está dentro del margen permitido | `CO-00` |
 | Completo | Están todos los campos obligatorios del hito | `CP-01` |
 | Perdurable y disponible | La huella queda en la red y el archivo es accesible para las partes durante el plazo | `PE-01` |
 
