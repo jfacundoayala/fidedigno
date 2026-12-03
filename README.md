@@ -241,7 +241,7 @@ Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
 | CI en GitHub Actions | Pruebas, wasm con las mismas herramientas del release, tipos y build de la web en cada push. Actions fijadas por commit, CLI verificado por checksum, `Cargo.lock` y `npm ci` obligatorios |
 | Testnet | Tres casos completos con 21 transacciones, todas exitosas y enlazadas en la evidencia |
 | Código desplegado | **Build verificado (SEP-55).** GitHub Actions compila el contrato, publica el [release v0.3.0](https://github.com/jfacundoayala/fidedigno/releases/tag/v0.3.0) y firma una atestación de origen. El wasm desplegado (`00869680…4314`) es ese mismo archivo y [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CDNRT73HQ4MXKNFL6ZUU4ESYMXYEC75FP6WODPCEGVFK4OYAFV6DGEW4) lo marca como "Verified Build". Compilado en local con `scripts/contratos.sh` da idéntico hash |
-| Lighthouse en celular | Rendimiento 93, accesibilidad 100, buenas prácticas 100, SEO 100 |
+| Lighthouse en celular | Rendimiento 88 con 4G lento simulado (el primer pintado real llega en unos 0.6 s), accesibilidad 100, buenas prácticas 100 y SEO 100 |
 | Revisiones | Revisión interna del contrato y de la web, más auditorías de Devin y Stellar Raven y Lighthouse. Devin no encontró fallas críticas y sus hallazgos se corrigieron en la versión 0.3.0 o figuran en las limitaciones. No reemplaza una auditoría externa |
 
 ## 8. Despliegue en Testnet

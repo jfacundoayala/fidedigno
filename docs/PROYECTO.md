@@ -188,7 +188,7 @@ Cada estado tiene una salida por defecto. Nadie puede trabar el dinero quedándo
 | Testnet | Tres casos completos (laudo, devolución automática y acuerdo) con cada transacción enlazada |
 | Build verificado | Stellar Lab confirma que el wasm desplegado coincide con la compilación atestada por GitHub Actions (SEP-55) |
 | Auditorías con herramientas | Devin revisó contrato, web, workflows y documentos sin encontrar fallas críticas. Sus hallazgos se corrigieron en la versión 0.3.0. Stellar Raven evaluó la propuesta y su integración con Stellar |
-| Web en celular (Lighthouse) | Rendimiento 93, accesibilidad 100, buenas prácticas 100 y SEO 100 |
+| Web en celular (Lighthouse) | Rendimiento 88 con 4G lento simulado, accesibilidad 100, buenas prácticas 100 y SEO 100 |
 
 Los identificadores, las transacciones y la verificación del código están en el [README](../README.md) y en la [evidencia en Testnet](evidencia/GARANTIA-TESTNET.md).
 
