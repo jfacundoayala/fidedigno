@@ -1,161 +1,245 @@
-# Fidedigno: tu garantía de alquiler, en soles (PEN de prueba en Testnet), vuelve sola
+<div align="center">
 
-**Stellar Codember Perú 2026.** La garantía del alquiler queda en un contrato de Stellar con reglas fijas. **Nadie puede sacar la plata fuera de esas reglas**: ni el dueño, ni el inquilino, ni nosotros (el contrato no tiene administrador ni se puede modificar).
+<img src="garantia-web/public/favicon.svg" width="72" alt="Logo de Fidedigno">
 
-- **Si el dueño no reclama a tiempo, la garantía vuelve sola** al inquilino. Cualquiera puede ejecutar la devolución.
-- **Si reclama, solo puede descontar renta impaga, servicios, daños o limpieza, con el hash de un archivo de prueba en cada rubro (el contrato no revisa su contenido).** Lo que no reclama vuelve en el acto. El desgaste normal no se puede cobrar: lo declara el dueño y el inquilino lo puede disputar. El contrato no lo verifica.
-- **Si no se ponen de acuerdo:**
-  - se ejecuta lo que firmen en la **conciliación gratuita del MINJUS**;
-  - o decide el **árbitro que figura en los términos** (por ejemplo, uno designado por Arbitra Perú), entre 0 y lo reclamado, nunca más;
-  - y si el árbitro no decide a tiempo, todo vuelve al inquilino.
-- **Nadie puede terminar el alquiler a espaldas del otro:** antes del fin del contrato, la salida y la prórroga necesitan las dos firmas.
-- **Cada cierre suma a un historial público y verificable** de cada cuenta. Es una reputación de alquiler que el inquilino se lleva a su próximo alquiler, sin datos personales.
+# Fidedigno
 
-| | |
-|---|---|
-| **App** | https://fidedigno-codember.vercel.app |
-| **Contrato en Testnet** | [`CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW`](https://stellar.expert/explorer/testnet/contract/CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW) |
-| **Evidencia paso a paso** | [docs/evidencia/GARANTIA-TESTNET.md](docs/evidencia/GARANTIA-TESTNET.md) |
-| **Video** | (se agrega al entregar) |
+**Tu garantía de alquiler en soles vuelve sola**
 
-### Probalo en 2 minutos
-1. Abrí la [app](https://fidedigno-codember.vercel.app), pestaña **Ver una garantía**, y buscá la **N.º 1**, la **N.º 2** o la **N.º 3**: son los tres casos reales de Testnet (reclamo con laudo, devolución sola y acuerdo).
-2. Para crear una: conectá una billetera en Testnet (por ejemplo Freighter), fondeala con Friendbot, tocá **Agregar PEN** y **Pedir PEN de prueba**, y creá una garantía con los **plazos de demo** (3 minutos) poniendo otra cuenta tuya como inquilino.
-3. Desde la cuenta del inquilino, revisá los términos que se muestran y depositá. Después registrá la salida y mirá cómo vuelve sola cuando vence la ventana.
+[![CI](https://github.com/jfacundoayala/fidedigno/actions/workflows/ci.yml/badge.svg)](https://github.com/jfacundoayala/fidedigno/actions/workflows/ci.yml)
+![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet-0b6b4c)
+![Soroban](https://img.shields.io/badge/Soroban-SDK%2030-1f2937)
+![Pruebas](https://img.shields.io/badge/pruebas-32-0b6b4c)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-6b7280)](LICENSE)
+
+[Abrir la app](https://fidedigno-codember.vercel.app) · [Ver el contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW) · [Evidencia paso a paso](docs/evidencia/GARANTIA-TESTNET.md)
+
+*Stellar Codember Perú 2026 · PEN de prueba en Testnet*
+
+</div>
+
+---
+
+Fidedigno guarda la garantía del alquiler en un contrato de Stellar con reglas fijas. **Nadie puede mover esos soles fuera de las reglas**, ni el propietario, ni el inquilino, ni nosotros. El contrato no tiene administrador y su código no se puede modificar.
+
+- **Si el propietario no reclama a tiempo, el depósito vuelve solo al inquilino.** Cualquier persona puede ejecutar la devolución.
+- **Si reclama, únicamente descuenta renta impaga, servicios, daños o limpieza**, y cada rubro lleva el hash de un archivo de prueba (el contrato guarda la huella, no revisa el contenido). Lo que no reclama regresa en el acto.
+- **El desgaste normal no se cobra.** Lo declara el propietario y el inquilino lo puede disputar, porque el contrato no lo verifica.
+- **Si no se ponen de acuerdo**, se ejecuta lo firmado en la conciliación gratuita del MINJUS o decide el árbitro que figura en los términos (por ejemplo, uno designado por Arbitra Perú). Su laudo reparte entre cero y lo reclamado, nunca más, y si no llega a tiempo todo vuelve al inquilino.
+- **Nadie termina el alquiler a espaldas del otro.** Antes de la fecha de fin, la salida y la prórroga necesitan las dos firmas sobre los mismos valores.
+- **Cada cierre suma a un historial público** de la cuenta, sin datos personales. Es una reputación de alquiler que el inquilino lleva a su próximo departamento.
+
+## Pruébalo en dos minutos
+
+1. Entra a la [app](https://fidedigno-codember.vercel.app), abre **Ver una garantía** y busca la **N.º 1**, la **N.º 2** o la **N.º 3**. Son los tres casos reales de Testnet (reclamo con laudo, devolución automática y acuerdo).
+2. Para crear una propia, conecta una billetera de Testnet como Freighter, fondéala con Friendbot y toca **Habilitar soles de prueba** y luego **Pedir 10,000 soles de prueba**. Haz lo mismo con una segunda cuenta, que será el inquilino.
+3. Con la primera cuenta crea una garantía con los **plazos de demo** de tres minutos.
+4. Con la segunda cuenta revisa los términos, deposita y propón la salida.
+5. Vuelve a la primera cuenta y confirma esa salida (antes de la fecha de fin hacen falta las dos firmas). Si no reclamas, al vencer la ventana cualquiera puede devolver el 100% al inquilino.
+
+---
+
+## Índice
+
+1. [El problema](#1-el-problema)
+2. [Para quién es](#2-para-quién-es)
+3. [Cómo funciona](#3-cómo-funciona)
+4. [Qué tiene de nuevo](#4-qué-tiene-de-nuevo)
+5. [Stellar en cada capa](#5-stellar-en-cada-capa)
+6. [Arquitectura](#6-arquitectura)
+7. [Ingeniería y calidad](#7-ingeniería-y-calidad)
+8. [Despliegue en Testnet](#8-despliegue-en-testnet)
+9. [Cómo ejecutarlo](#9-cómo-ejecutarlo)
+10. [Limitaciones](#10-limitaciones)
+11. [Equipo](#11-equipo)
+12. [Trabajo previo y uso de IA](#12-trabajo-previo-y-uso-de-ia)
 
 ---
 
 ## 1. El problema
 
-**Para el inquilino: entrega mucha plata y no hay reglas.**
-- En Lima, el alquiler promedio es de **S/ 3.356** (Urbania, abril de 2026) y lo habitual es pedir **2 meses de garantía**: unos **S/ 6.700** que quedan en manos del dueño.
-- **La ley no regula la garantía:** el monto, el uso y la devolución "dependen de lo que acuerden las partes", según Construyendo.pe sobre el dictamen del proyecto de ley 4962/2022-CR, aprobado en la Comisión de Justicia el 17/4/2026.
-- Si el dueño no devuelve, al inquilino le quedan un reclamo escrito, una carta notarial y un juicio ([Modelo.pe](https://modelo.pe/blog/devolucion-de-garantia-de-alquiler-como-recuperar-tu-deposito-peru/)).
+### El inquilino entrega mucho dinero sin reglas
 
-**Para el dueño: no sabe si va a cobrar.**
-- La morosidad de los inquilinos en Lima fue del **30,8% en 2025** (Inquilinos Morosos SAC, en [La República](https://larepublica.pe/economia/2026/06/19/morosidad-en-alquileres-llego-a-308-en-lima-durante-2025-3-de-cada-10-inquilinos-incumplieron-pagos-como-proteger-tu-departamento-hnews-980647), 19/6/2026).
-- El dueño ya paga por protegerse: por ejemplo, **S/ 250 por 6 meses** del servicio "Inquilino Perfecto" de Infocorp ([El Tiempo](https://eltiempo.pe/economia/reporte-de-inquilinos-morosos-en-peru-guia-para-notificar-la-deuda-en-infocorp-2023-aj/)).
+- En Lima, el alquiler promedio es de **S/ 3,356** (Urbania, abril de 2026) y lo habitual es pedir **dos meses de garantía**. Son unos **S/ 6,700** que quedan en manos del propietario.
+- **La ley no regula la garantía.** Según Construyendo.pe, sobre el dictamen del proyecto de ley 4962/2022-CR, el monto, el uso y la devolución "dependen de lo que acuerden las partes". Ese dictamen se aprobó en la Comisión de Justicia el 17/4/2026 y todavía no es ley.
+- Si el propietario no devuelve, al inquilino le quedan un reclamo escrito, una carta notarial y un juicio ([Modelo.pe](https://modelo.pe/blog/devolucion-de-garantia-de-alquiler-como-recuperar-tu-deposito-peru/)).
 
-**El tamaño del problema.**
-- El **16,3% de los hogares del Perú alquila**, unos 1,35 millones (INEI, Censo 2017).
-- Entre los **hogares venezolanos en Perú, el 93,1% alquila** ([INEI, II ENPOVE 2022](https://www.inei.gob.pe/media/MenuRecursivo/boletines/ii-enpove-cies-23-marzo-2023.pdf)). Son quienes más dependen de una garantía y quienes menos historial tienen para mostrar.
+### El propietario no sabe si va a cobrar
+
+- La morosidad de los inquilinos en Lima llegó al **30.8% en 2025** (Inquilinos Morosos SAC, en [La República](https://larepublica.pe/economia/2026/06/19/morosidad-en-alquileres-llego-a-308-en-lima-durante-2025-3-de-cada-10-inquilinos-incumplieron-pagos-como-proteger-tu-departamento-hnews-980647), 19/6/2026).
+- Ya paga por protegerse, por ejemplo **S/ 250 por seis meses** del servicio "Inquilino Perfecto" de Infocorp ([El Tiempo](https://eltiempo.pe/economia/reporte-de-inquilinos-morosos-en-peru-guia-para-notificar-la-deuda-en-infocorp-2023-aj/)).
+
+### El tamaño
+
+- El **16.3% de los hogares del Perú alquila**, alrededor de 1.35 millones (INEI, Censo 2017).
+- Entre los **hogares venezolanos en el país, el 93.1% alquila** ([INEI, II ENPOVE 2022](https://www.inei.gob.pe/media/MenuRecursivo/boletines/ii-enpove-cies-23-marzo-2023.pdf)). Son quienes más dependen de una garantía y quienes menos historial pueden mostrar.
 
 ## 2. Para quién es
 
-| Quién | Su situación hoy | Qué gana con Fidedigno |
+| Quién | Hoy | Con Fidedigno |
 |---|---|---|
-| **Administradoras e inmobiliarias de Lima** (**cliente que paga**) | Pelean al final de cada contrato y se arriesgan a reclamos | Cierres sin pelea, actas y pruebas ordenadas, y el sello "garantía protegida" para conseguir buenos inquilinos más rápido |
-| **Inquilino**, por ejemplo una persona de 28 años que alquila un departamento de S/ 1.800 en Jesús María y deja S/ 3.600 de garantía | No sabe si la va a recuperar | La garantía vuelve sola. Solo le pueden descontar con causa y prueba. Arma un historial verificable para su próximo alquiler |
-| **Dueño particular** | Recibe efectivo que se gasta y no tiene reglas claras para descontar | La plata existe y está bloqueada. Cobra rápido si hay deuda. Puede ver el historial del inquilino antes de alquilarle |
+| **Administradoras e inmobiliarias de Lima** (cliente que paga) | Discuten al final de cada contrato y arriesgan reclamos | Cierres sin pelea, actas y pruebas ordenadas y el sello "garantía protegida" para atraer buenos inquilinos |
+| **Inquilino**, por ejemplo alguien de 28 años que alquila un departamento de S/ 1,800 en Jesús María y deja S/ 3,600 | No sabe si recuperará su depósito | El dinero vuelve solo, los descuentos exigen causa y prueba y cada cierre construye su historial |
+| **Propietario particular** | Recibe efectivo que se gasta y no tiene reglas claras para descontar | Los fondos existen y están bloqueados, cobra rápido si hay deuda y puede revisar el historial del postulante |
 
-**Modelo de negocio (a validar con 5 administradoras):**
-- una **tarifa fija por garantía**, de S/ 150 a S/ 250, que paga el dueño o la administradora;
-- un **plan mensual para administradoras**, con panel, alertas y exportación de actas.
+**Modelo de negocio (por validar con cinco administradoras)**
 
-**Lo que no hacemos:** invertir la garantía, cobrar un porcentaje del depósito ni reemplazarla con un crédito o un seguro.
+- Una tarifa fija de S/ 150 a S/ 250 por garantía, que asume el propietario o la administradora.
+- Un plan mensual para administradoras con panel, alertas y exportación de actas.
 
-## 3. La solución, paso a paso
+No invertimos el depósito, no cobramos un porcentaje y no lo reemplazamos con un crédito o un seguro.
+
+## 3. Cómo funciona
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Creada
+    Creada --> Cancelada : el propietario cancela
+    Creada --> Activa : el inquilino firma y deposita
+    Activa --> Activa : prórroga con dos firmas
+    Activa --> EnSalida : salida (dos firmas antes del fin)
+    EnSalida --> Cerrada : conformidad o ventana vencida
+    EnSalida --> Reclamada : reclamo con prueba
+    Reclamada --> Cerrada : aceptado, firme o acuerdo
+    Reclamada --> EnDisputa : disputa o propuesta de acuerdo
+    EnDisputa --> Cerrada : laudo, acuerdo o plazo vencido
+    Cancelada --> [*]
+    Cerrada --> [*]
+```
 
 | Paso | Quién firma | Qué hace el contrato |
 |---|---|---|
-| Crear | Dueño | Fija los términos: inquilino, árbitro, renta, monto, **fin del contrato**, plazos, el hash del contrato de alquiler y el **hash del acta de entrada** (checklist por ambiente y fotos). **Rechaza más de 3 rentas** |
-| Depositar | Inquilino | Ve los términos en palabras y **firma los términos completos**: si el dueño cambió algo (monto, plazos, árbitro, acta), el depósito falla. Así los dos firman lo mismo. Después deposita los soles |
-| Prórroga | Las dos partes | Una propone el nuevo fin y la otra acepta **esa misma fecha**: si la propuesta cambió, la aceptación falla |
-| Salida | Las dos partes antes del fin, o una sola después | **Antes del fin del contrato**, una parte propone la salida con el acta de salida y la otra la confirma **firmando el mismo hash de acta**. Desde el fin, alcanza con una. Empieza la ventana de reclamo |
-| Conformidad o silencio | Dueño, o cualquiera | Con la conformidad, el 100% vuelve en el acto. Si nadie reclama y vence la ventana, cualquiera devuelve el 100% |
-| Reclamo | Dueño | Solo `RentaImpaga`, `Servicios`, `Danos` o `Limpieza`, de 1 a 10 rubros, **cada uno con el hash de su prueba**. **Lo no reclamado vuelve en el acto** |
-| Respuesta | Inquilino | Acepta o disputa. Si calla, el reclamo queda firme |
-| Acuerdo | Las dos partes | Una propone el reparto, con el hash del acta de conciliación, y la otra acepta **los mismos valores**. Si el inquilino propone un acuerdo antes de responder, cuenta como disputa: el reclamo no queda firme mientras negocian |
-| Laudo | Árbitro | Decide entre 0 y lo reclamado. Si no decide a tiempo, todo vuelve al inquilino |
+| Crear | Propietario | Fija inquilino, árbitro, renta, monto, fecha de fin, plazos, el hash del contrato de alquiler y el hash del acta de entrada. **Rechaza más de tres rentas** |
+| Depositar | Inquilino | Muestra los términos en palabras y el inquilino **firma esos mismos términos**. Si algo cambió (monto, plazos, árbitro o acta), la operación falla |
+| Prórroga | Ambas partes | Una propone la nueva fecha y la otra acepta **esa misma fecha** |
+| Salida | Ambas antes del fin, una sola después | Una parte propone la salida con el acta y la otra confirma **el mismo hash**. Así empieza la ventana de reclamo |
+| Conformidad o silencio | Propietario o cualquiera | Con conformidad, el 100% vuelve en el acto. Si nadie reclama y vence la ventana, cualquiera ejecuta la devolución |
+| Reclamo | Propietario | Solo `RentaImpaga`, `Servicios`, `Danos` o `Limpieza`, de uno a diez rubros, cada uno con su prueba. **Lo no reclamado regresa enseguida** |
+| Respuesta | Inquilino | Acepta o disputa. Si propone un acuerdo dentro del plazo, cuenta como disputa. Si calla, el reclamo queda firme |
+| Acuerdo | Ambas partes | Una propone el reparto con el hash del acta de conciliación y la otra acepta **los mismos valores** |
+| Laudo | Árbitro | Decide entre cero y lo reclamado. Si no lo hace a tiempo, todo vuelve al inquilino |
 
-En todos los estados hay una salida por defecto: **nadie puede trabar la plata quedándose callado.** Y cualquiera puede llamar a `extender` para renovar el almacenamiento de una garantía larga en la red.
+Cada estado tiene una salida por defecto, así que **nadie puede trabar los fondos quedándose callado**. Cualquiera puede llamar a `extender` para renovar el almacenamiento de una garantía larga.
 
 ### De dónde salen las reglas
-No las inventamos: cada una tiene un antecedente. El detalle y las fuentes están en [docs/INVESTIGACION.md](docs/INVESTIGACION.md).
+
+No las inventamos. Cada una tiene un antecedente y el detalle está en [docs/INVESTIGACION.md](docs/INVESTIGACION.md).
 
 | Regla | Antecedente |
 |---|---|
-| Tope de 3 rentas | Dictamen del proyecto de ley 4962 (Perú, 2026: aprobado en comisión, todavía no es ley). Ley 8.245, art. 38, de Brasil (desde 1991) |
-| Prueba en cada rubro, sin contradecir el acta de entrada y sin desgaste normal | Victoria (Australia): ley vigente desde el 13/10/2026 |
+| Tope de tres rentas | Dictamen del proyecto de ley 4962 (Perú, 2026, aprobado en comisión y todavía no es ley) y Ley 8.245, art. 38, de Brasil |
+| Prueba por rubro, coherente con el acta de entrada y sin desgaste normal | Victoria (Australia), norma vigente desde el 13/10/2026 |
 | Si nadie responde, se paga solo | NSW (Australia), con 14 días |
-| Rubro limpieza | Es la causa número 1 de disputas en el TDS del Reino Unido (54%) |
-| Lo no discutido se paga ya | DL 1177 (FUA): 3 días hábiles, o 5 si hay descuento |
-| Primero el acuerdo, después el árbitro | Conciliación gratuita del MINJUS, obligatoria en Lima, Callao, Cusco y Arequipa, entre otros. Arbitra Perú, hasta 20 UIT |
-| Quien resuelve no puede ser parte | Patrón de roles de Trustless Work (Stellar) |
+| Rubro limpieza | Primera causa de disputas en el TDS del Reino Unido (54%) |
+| Lo no discutido se paga ya | DL 1177 (FUA), tres días hábiles o cinco si hay descuento |
+| Primero el acuerdo, después el árbitro | Conciliación gratuita del MINJUS, obligatoria en Lima, Callao, Cusco y Arequipa, entre otras sedes, y Arbitra Perú hasta 20 UIT |
+| Quien resuelve no puede ser parte | Patrón de roles de Trustless Work en Stellar |
 
-## 4. Qué es nuevo
+## 4. Qué tiene de nuevo
 
-1. **Las reglas del alquiler peruano escritas en el contrato.**
-   - Tope de 3 rentas, usos permitidos y salida por defecto en cada paso.
-   - Otros proyectos de depósitos de alquiler en Stellar hacen un escrow genérico, en dólares y sin estas reglas (ver la tabla de abajo).
-2. **Doble firma para lo que cambia la relación.** Ni la salida anticipada ni la prórroga las puede imponer una sola parte. Es lo que cierra el abuso más común: "te doy por ido y me quedo la garantía".
-3. **Un acta firmada por las dos partes, con un hash que entra al contrato.**
-   - La web arma un checklist por ambiente: estado, observaciones, llaves y lectura de medidores.
-   - Los archivos no salen del dispositivo.
-4. **Historial de alquiler verificable y portátil** (`historial(cuenta)`).
-   - Cuenta cuántas garantías cerró cada cuenta como inquilino y como dueño, cuántas volvieron completas, en cuántas hubo reclamo y en cuántas disputa.
-   - Sirve a quien no tiene historial crediticio, como mucha población migrante, y también expone al dueño que reclama siempre.
-5. **La salida a las instituciones que ya existen en Perú:** la conciliación gratuita y Arbitra Perú. La web genera la cláusula arbitral modelo.
-6. **En soles:** el contrato usa cualquier token SEP-41. En mainnet, el PEN de un ancla de soles con depósito y retiro bancario por SEP-24, como Anclap.
+1. **Las reglas del alquiler peruano escritas en código.** Tope de tres rentas, rubros cerrados y una salida por defecto en cada paso.
+2. **Doble firma sobre los mismos valores.** Ni la salida anticipada ni la prórroga las impone una sola parte, y quien acepta firma exactamente lo propuesto. Eso cierra el abuso más común, el clásico "te doy por ido y me quedo la garantía".
+3. **Un acta firmada por ambas partes.** La web arma un checklist por ambiente con estado, observaciones, llaves y lectura de medidores. Los archivos nunca salen del dispositivo, solo su huella entra al contrato.
+4. **Historial de alquiler verificable** con `historial(cuenta)`. Cuenta cierres como inquilino y como propietario, devoluciones completas, reclamos y disputas. Ayuda a quien no tiene historial crediticio y también expone al propietario que siempre reclama.
+5. **Conexión con instituciones que ya existen.** La conciliación gratuita y Arbitra Perú, con una cláusula arbitral modelo que genera la web.
+6. **En soles.** El contrato acepta un token SEP-41 fijado al desplegarlo. En mainnet sería el PEN de un ancla con depósito y retiro bancario por SEP-24, como Anclap.
 
 ### Frente a otros
 
-| | Moneda | Reglas del alquiler | Si nadie hace nada | Resolución de disputas |
+| | Moneda | Reglas del alquiler | Si nadie actúa | Disputas |
 |---|---|---|---|---|
-| **Fidedigno** | Soles (PEN) | Tope de 3 rentas, rubros cerrados con prueba, doble firma para salida y prórroga | Vuelve sola al inquilino | Acuerdo o árbitro con tope; sin laudo, vuelve al inquilino |
-| chioma, rental-deposit-escrow (repos públicos de depósitos en Stellar) | Genérica | Escrow genérico, sin reglas del alquiler peruano | No documentado | No documentado |
-| Trustless Work (infraestructura de escrow en Stellar) | USDC | Las define cada integrador | Lo define cada integrador | Rol de resolutor de disputas |
+| **Fidedigno** | Soles (PEN) | Tope de tres rentas, rubros con prueba, doble firma | Vuelve solo al inquilino | Acuerdo o árbitro con tope, y sin laudo regresa al inquilino |
+| chioma, rental-deposit-escrow (repos públicos en Stellar) | Genérica | Escrow genérico | No documentado | No documentado |
+| Trustless Work (infraestructura de escrow en Stellar) | USDC | Las define cada integrador | Lo define cada integrador | Rol de resolutor |
 | Blendlord, Micopay-rentas, Keyhold (proyectos de hackatones) | Dólares | Escrow genérico | No documentado | No documentado |
 
-"No documentado" quiere decir que no lo encontramos en su documentación pública al 3/12/2026.
+"No documentado" significa que no lo encontramos en su documentación pública al 3/12/2026.
 
-**Frente a quienes reemplazan la garantía** (Finaer y Hoggax en Argentina, SURA y AVLA en Colombia y Chile, Obligo en EE.UU.): ellos protegen al dueño cobrándole al inquilino. A Obligo y a productos similares los critica la defensa del consumidor de EE.UU. porque esquivan las protecciones del inquilino. **Nosotros custodiamos la garantía con reglas para los dos.**
+Quienes **reemplazan la garantía** (Finaer y Hoggax en Argentina, SURA y AVLA en Colombia y Chile, Obligo en EE. UU.) protegen al propietario cobrándole al inquilino. La defensa del consumidor estadounidense critica a Obligo y a productos parecidos porque esquivan protecciones del inquilino. **Fidedigno custodia el depósito con reglas para las dos partes.**
 
-## 5. Stellar: contratos, pagos, activos y cuentas
+## 5. Stellar en cada capa
 
-- **Contrato Soroban** (`contracts/garantia`):
-  - guarda muchas garantías por id;
-  - mide los plazos con la hora del ledger;
-  - pide la firma de cada rol con `require_auth`;
-  - **solo acepta el token fijado al desplegarlo** (constructor), así nadie infla el historial con un token inventado;
-  - emite un evento en cada paso (`Creada`, `Depositada`, `Salida`, `Reclamo`, `Disputa`, `Prorrogada`, `Cerrada`…), que sirve como recibo;
-  - **no tiene admin ni upgrade.**
-- **Activo:** el PEN, como activo clásico, con su **Stellar Asset Contract**. El contrato usa `token::Client` (SEP-41). En Testnet hay una canilla (`contracts/pen-prueba`) que es admin del SAC.
-- **Pagos:** el depósito, las devoluciones y los pagos al dueño son transferencias del SAC desde y hacia el contrato. Se ven en la evidencia.
-- **Cuentas:**
-  - líneas de confianza al PEN con `changeTrust` en Horizon;
-  - firmas con **Stellar Wallets Kit** (Varial/Freighter, xBull, Albedo, LOBSTR, Hana y otras);
-  - cada uno paga sus propias comisiones.
-- **Mainnet:** el PEN de **Anclap** (`PEN:GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN`). Su `stellar.toml` lo marca respaldado en soles, con `status="live"` y depósito y retiro por SEP-24 (consultado el 3/12/2026).
+| Capa | Cómo la usamos |
+|---|---|
+| **Contrato Soroban** | `contracts/garantia` guarda muchas garantías por id, mide plazos con la hora del ledger, exige `require_auth` a cada rol y emite eventos (`Creada`, `Depositada`, `Salida`, `Reclamo`, `Disputa`, `Prorrogada`, `Cerrada` y otros) que funcionan como recibo de cada movimiento. No tiene admin ni upgrade |
+| **Activo** | PEN como activo clásico con su **Stellar Asset Contract**. El contrato lo usa con `token::Client` (SEP-41) y lo recibe en el constructor, así nadie infla el historial con un token inventado. En Testnet, la canilla `contracts/pen-prueba` es admin del SAC |
+| **Pagos** | Depósito, devoluciones y pagos al propietario son transferencias del SAC que se ven en la evidencia |
+| **Cuentas** | Líneas de confianza con `changeTrust` en Horizon y firmas con **Stellar Wallets Kit** (Freighter, xBull, Albedo, LOBSTR, Hana y otras). Cada persona paga sus comisiones |
+| **Mainnet** | El PEN de **Anclap** (`PEN:GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN`), cuyo `stellar.toml` lo declara respaldado en soles, con `status="live"` y SEP-24 (consultado el 3/12/2026) |
 
 ## 6. Arquitectura
 
-```
- Navegador (garantia-web: Vite + TypeScript)
-   │  checklist por ambiente → acta-entrada.json / acta-salida.json
-   │  hashes SHA-256 de actas, contrato y pruebas (los archivos no salen del dispositivo)
-   ▼
- Stellar Wallets Kit ── firma el dueño, el inquilino o el árbitro
-   │
-   ▼
- Soroban RPC (Testnet) ──► contrato `garantia` (sin admin ni upgrade)
-                              │  garantías por id: términos, estado, saldo, rubros
-                              │  propuestas pendientes: salida, prórroga, acuerdo
-                              │  historial por cuenta
-                              ▼
-                           SAC del PEN (token SEP-41)
- Horizon ── línea de confianza al PEN y saldo
+```mermaid
+flowchart LR
+    subgraph Navegador["Navegador · garantia-web"]
+        UI["Pantallas de propietario,<br/>inquilino y árbitro"]
+        ACTA["Checklist por ambiente<br/>y hashes SHA-256 locales"]
+    end
+    KIT["Stellar Wallets Kit<br/>firma de cada rol"]
+    RPC["Soroban RPC<br/>Testnet"]
+    HZ["Horizon<br/>línea de confianza y saldo"]
+    subgraph Red["Stellar Testnet"]
+        G["Contrato garantia<br/>sin admin ni upgrade"]
+        SAC["SAC del PEN<br/>token SEP-41"]
+        C["Canilla de PEN<br/>solo Testnet"]
+    end
+    UI --> ACTA
+    UI --> KIT --> RPC --> G
+    G -- "transferencias" --> SAC
+    C -- "mint" --> SAC
+    UI --> HZ
 ```
 
-- **Contrato** (`contracts/garantia/src/lib.rs`):
-  - `cerrar()` cambia el estado antes de transferir, borra lo pendiente, anota el historial y emite `Cerrada` con el motivo;
-  - los 23 errores tienen nombre, y la web los muestra en castellano.
-- **Datos en la cadena:** solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
-- **Web** (`garantia-web/src`):
-  - `chain.ts`: billeteras, lectura y escritura del contrato, PEN y hashes;
-  - `main.ts`: pantallas del dueño, el inquilino y el árbitro, cuenta regresiva, historial y cláusula arbitral.
+### Qué vive dónde
 
-## 7. En Testnet
+| Pieza | Responsabilidad |
+|---|---|
+| `contracts/garantia/src/lib.rs` | Máquina de estados, plazos, firmas, transferencias, historial y 23 errores con nombre que la web traduce |
+| `contracts/garantia/src/test.rs` | 31 pruebas que recorren cada estado, cada error y los intentos de abuso |
+| `contracts/pen-prueba` | Canilla de PEN de prueba con una prueba propia |
+| `garantia-web/src/chain.ts` | Billeteras, lectura y escritura del contrato, PEN y hashes |
+| `garantia-web/src/main.ts` | Pantallas, cuenta regresiva, historial y cláusula arbitral |
+| `garantia-web/src/hero.ts` | Portada animada que respeta `prefers-reduced-motion` y se puede pausar |
+| `scripts/contratos.sh` | Pruebas, compilación y scripts dentro de Docker, sin instalar Rust |
+| `scripts/garantia-testnet.sh` | Despliegue y los tres casos de punta a punta |
+
+### Datos en la cadena
+
+Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
+
+## 7. Ingeniería y calidad
+
+### Decisiones del contrato
+
+- **Sin administrador ni upgrade.** No existe una llave capaz de mover los fondos.
+- **Estado primero, transferencia después.** `cerrar()` cambia el estado, borra lo pendiente, anota el historial y recién entonces transfiere.
+- **Aceptar es firmar valores, no "lo que haya".** `confirmar_salida`, `aceptar_prorroga` y `aceptar_acuerdo` reciben lo que la persona vio y fallan con `PropuestaDistinta` si la propuesta cambió. Así se evita que alguien modifique la oferta justo antes de la aceptación.
+- **Términos sellados.** `depositar` recibe los términos completos y falla con `TerminosDistintos` si no coinciden con lo guardado.
+- **Token fijo.** `__constructor(token)` lo deja grabado y `TokenNoPermitido` rechaza cualquier otro.
+- **Almacenamiento con vida larga.** Cada escritura extiende el TTL y `extender` lo renueva sin firma, útil en contratos de dos años.
+- **Salida por defecto en cada estado.** El silencio nunca congela el dinero.
+
+### Decisiones de la web
+
+- **Carga diferida.** El SDK y el kit de billeteras llegan cuando hacen falta, y la entrada pesa 56 kB en lugar de 967 kB.
+- **Sin dobles firmas.** Los botones se bloquean mientras se firma y las respuestas viejas se descartan.
+- **Lecturas en paralelo** y recarga automática cuando vence un plazo.
+- **Accesible.** Pestañas con roles ARIA, foco visible, contraste revisado y animación que se puede pausar.
+- **Montos al estilo peruano.** S/ 6,712.00, con coma de miles y punto decimal.
+
+### Cómo lo verificamos
+
+| Qué | Resultado |
+|---|---|
+| Pruebas automáticas | 32 en verde (31 del contrato y una de la canilla) |
+| CI en GitHub Actions | `cargo test` más tipos y build de la web en cada push |
+| Testnet | Tres casos completos con 21 transacciones, todas exitosas y enlazadas en la evidencia |
+| Código desplegado | El wasm en la red tiene el hash `e2127028…5c98`, igual al que produce `bash scripts/contratos.sh build` |
+| Lighthouse en celular | Rendimiento 93, accesibilidad 100, buenas prácticas 100, SEO 100 |
+| Revisiones | Revisión interna del contrato y de la web, más análisis con Devin, Stellar Raven y Lighthouse. Lo encontrado se corrigió o figura en las limitaciones. No reemplaza una auditoría externa |
+
+## 8. Despliegue en Testnet
 
 | Qué | ID |
 |---|---|
@@ -164,16 +248,19 @@ No las inventamos: cada una tiene un antecedente. El detalle y las fuentes está
 | Canilla de PEN de prueba | [`CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD`](https://stellar.expert/explorer/testnet/contract/CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD) |
 | Emisor del PEN de prueba | [`GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF`](https://stellar.expert/explorer/testnet/account/GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF) |
 
-El script `scripts/garantia-testnet.sh` recorrió tres casos en la red. Cada transacción está en [la evidencia](docs/evidencia/GARANTIA-TESTNET.md).
-1. **Salida anticipada con las dos firmas → reclamo de S/ 620** (daños, limpieza y servicios, cada uno con prueba). Lo no reclamado volvió en el acto. Después hubo disputa y **laudo de S/ 300**.
-2. **"Vuelve sola":** nadie reclamó, venció la ventana y **un tercero devolvió el 100% al inquilino.**
-3. **Acuerdo:** reclamo de renta impaga por S/ 1.000, disputa, el inquilino propone **S/ 500** con el hash del acta de conciliación y el dueño acepta esos mismos valores.
+El script `scripts/garantia-testnet.sh` recorrió tres casos y cada transacción está en [la evidencia](docs/evidencia/GARANTIA-TESTNET.md).
 
-Al final, `historial` muestra las tres garantías en las cuentas del inquilino y del dueño. El wasm desplegado tiene el mismo hash que el que se compila desde este repositorio.
+1. **Salida anticipada con dos firmas y reclamo de S/ 620** por daños, limpieza y servicios, cada rubro con prueba. Lo no reclamado volvió en el acto, hubo disputa y un **laudo de S/ 300**.
+2. **Devolución automática.** Nadie reclamó, venció la ventana y **un tercero devolvió el 100% al inquilino**.
+3. **Acuerdo.** Reclamo de renta impaga por S/ 1,000, disputa y propuesta del inquilino de **S/ 500** con el hash del acta de conciliación, que el propietario aceptó con esos mismos valores.
 
-## 8. Cómo ejecutarlo
+Al final, `historial` refleja las tres garantías en las cuentas del inquilino y del propietario.
 
-**Contratos.** Requieren Docker y Bash. No hace falta instalar Rust ni el CLI de Stellar.
+## 9. Cómo ejecutarlo
+
+### Contratos
+
+Solo hacen falta Docker y Bash, sin instalar Rust ni el CLI de Stellar.
 
 ```bash
 bash scripts/contratos.sh test                                # 32 pruebas
@@ -181,9 +268,11 @@ bash scripts/contratos.sh build                               # compila los .was
 bash scripts/contratos.sh script scripts/garantia-testnet.sh  # despliega y recorre los tres casos
 ```
 
-Con Rust instalado, también funciona `cargo test`. El CI corre las pruebas y el build de la web en cada push.
+Con Rust instalado también funciona `cargo test`.
 
-**Web.** Requiere Node.js 20 o superior.
+### Web
+
+Requiere Node.js 20 o superior.
 
 ```bash
 cd garantia-web
@@ -191,55 +280,51 @@ npm install
 npm run dev        # http://localhost:5175
 ```
 
-- Por defecto usa el despliegue público de Testnet.
-- Para usar otro, se crea `garantia-web/.env` con `VITE_GARANTIA_ID`, `VITE_CANILLA_ID`, `VITE_PEN_SAC` y `VITE_PEN_EMISOR`. El script de despliegue lo escribe solo.
+Por defecto usa el despliegue público de Testnet. Para apuntar a otro, crea `garantia-web/.env` con `VITE_GARANTIA_ID`, `VITE_CANILLA_ID`, `VITE_PEN_SAC` y `VITE_PEN_EMISOR`. El script de despliegue escribe ese archivo automáticamente.
 
-**Para probarla:**
-1. Conectá la billetera en Testnet y fondeala con Friendbot.
-2. Tocá "Agregar PEN" y después "Pedir PEN de prueba".
-3. Creá una garantía con los plazos de demo (3 minutos), con otra cuenta como inquilino.
-4. Para ver una garantía ya cerrada, buscá la N.º 1, la N.º 2 o la N.º 3.
+### Estructura
 
-## 9. Qué hay en el repositorio
-
-| Carpeta | Qué es |
+| Carpeta | Contenido |
 |---|---|
-| `contracts/garantia` | El contrato, con 31 pruebas |
-| `contracts/pen-prueba` | La canilla de PEN de prueba (solo Testnet), con 1 prueba |
-| `garantia-web` | La web |
-| `scripts/` | `contratos.sh` (Docker) y `garantia-testnet.sh` (despliegue y casos) |
+| `contracts/garantia` | El contrato y sus 31 pruebas |
+| `contracts/pen-prueba` | Canilla de PEN de prueba, solo para Testnet |
+| `garantia-web` | La aplicación web |
+| `scripts/` | Docker, despliegue y casos de punta a punta |
 | `docs/` | Investigación con fuentes, evidencia en Testnet y trabajo previo |
 
-## 10. Limitaciones (dichas de frente)
+## 10. Limitaciones
 
-- **El contrato no juzga, limita.** No puede saber si una prueba es verdadera: guarda su hash, pone un techo y deja disputar.
-- **No hay notificaciones:** si el inquilino no entra a tiempo, el reclamo queda firme. En la hoja de ruta están los avisos por correo o WhatsApp a partir de los eventos.
-- **Solo Testnet y PEN de prueba.** El PEN de Anclap no es moneda de curso legal, y no verificamos su inscripción ante la SBS. En producción se usaría un sol tokenizado por una entidad regulada.
-- **El árbitro lo elige el dueño** al crear la garantía. El inquilino lo ve antes de depositar y puede no aceptar, pero no lo propone. Además, un árbitro de Arbitra Perú hoy no tiene billetera: la salida que funciona sin árbitro es el acuerdo de las partes.
-- **La renta la declara el dueño:** el tope de 3 rentas depende de que la renta declarada sea la real. El inquilino la ve antes de depositar.
-- **Antes del fin del contrato,** si el dueño no confirma la salida, la plata espera hasta la fecha de fin. Desde ahí alcanza con una firma.
-- **Las propuestas no vencen ni se retiran:** una propuesta nueva reemplaza a la anterior, y la otra parte acepta solo los valores que vio.
-- **Dos pagos en una transacción:** al cerrar, el contrato paga al dueño y al inquilino juntos. Si una cuenta no puede recibir (por ejemplo, sin línea de confianza), falla el cierre entero hasta que se arregle.
-- **El emisor del token manda sobre el token:** si el emisor congela cuentas o usa clawback, el contrato no lo puede evitar. Por eso importa quién emite el sol tokenizado.
-- **Un historial por cuenta.** Sirve si el inquilino usa siempre la misma; nada impide abrir una cuenta nueva.
-- **Hora del navegador y del ledger:** la web calcula las cuentas regresivas con el reloj del dispositivo; el que manda es el del ledger.
-- **Plazos corridos,** no hábiles. Los plazos "reales" de la web son una aproximación.
-- **Las actas se comparten por fuera:** el dueño le pasa los archivos al inquilino. A futuro, la administradora las guarda.
-- **Lectura legal propia, no una opinión profesional:** la firma de una billetera como firma electrónica (Ley 27269), la bancarización (Ley 28194) y el rubro limpieza.
-- **Sin auditoría.** No usar con fondos reales.
+Las decimos de frente.
 
-## 11. Integrantes
+| Tema | Qué pasa hoy |
+|---|---|
+| El contrato no juzga, limita | No sabe si una prueba es verdadera. Guarda su hash, pone un techo y deja disputar |
+| Notificaciones | No hay avisos. Si el inquilino no entra a tiempo, el reclamo queda firme. La hoja de ruta incluye correo o WhatsApp a partir de los eventos |
+| Árbitro | Lo elige el propietario al crear la garantía. El inquilino lo ve antes de depositar y puede no aceptar, pero no lo propone. Un árbitro de Arbitra Perú hoy no tiene billetera, por eso existe la vía del acuerdo |
+| Renta declarada | El tope de tres rentas depende de que la renta informada sea la real. El inquilino la ve antes de depositar |
+| Antes del fin | Si el propietario no confirma la salida, el dinero espera hasta la fecha de fin. Desde ahí basta una firma |
+| Propuestas | No vencen ni se retiran. Una nueva reemplaza a la anterior y la otra parte solo acepta lo que vio |
+| Dos pagos juntos | Al cerrar, el contrato paga a ambas partes en una transacción. Si una cuenta no puede recibir (por ejemplo, sin línea de confianza), el cierre falla hasta que se corrija |
+| Emisor del token | Si congela cuentas o usa clawback, el contrato no puede evitarlo. Por eso importa quién emite el sol tokenizado |
+| Historial | Es por cuenta y sirve si el inquilino usa siempre la misma. Nada impide abrir otra |
+| Relojes | La cuenta regresiva usa la hora del dispositivo, pero manda la del ledger. Los plazos son corridos, no hábiles |
+| Actas | Se comparten por fuera. A futuro, la administradora las custodia |
+| Moneda | Solo Testnet y PEN de prueba. El PEN de Anclap no es moneda de curso legal y no verificamos su inscripción ante la SBS. En producción se usaría un sol tokenizado por una entidad regulada |
+| Lectura legal | Es propia, no una opinión profesional (firma electrónica por Ley 27269, bancarización por Ley 28194 y el rubro limpieza) |
+| Auditoría | No tiene auditoría externa. No usar con fondos reales |
 
-- **Facundo Ayala** ([@jfacundoayala](https://github.com/jfacundoayala)): idea, contrato, web y documentación.
-- **Daniel Marron** ([@yughiyami](https://github.com/yughiyami)), Arequipa, Perú: integrante del equipo.
+## 11. Equipo
+
+| Integrante | Aporte |
+|---|---|
+| **Facundo Ayala** ([@jfacundoayala](https://github.com/jfacundoayala)) | Contrato, web, investigación y documentación |
+| **Daniel Marron** ([@yughiyami](https://github.com/yughiyami)), Arequipa, Perú | Idea y lluvia de ideas desde la realidad del alquiler en Perú |
 
 ## 12. Trabajo previo y uso de IA
 
-- **Trabajo previo:** este repo empezó el 26/11 con otra idea dentro del mismo evento (verificación de evidencia). Ese código se sacó de la rama principal y sigue en el historial. El detalle está en [docs/TRABAJO-PREVIO.md](docs/TRABAJO-PREVIO.md). **La garantía no depende de ese código.**
-- **Uso de IA:**
-  - Se usó asistencia de IA (Claude, de Anthropic, y otros modelos para búsquedas) en la investigación (leyes, competencia y datos), el contrato, las pruebas, la web y esta documentación.
-  - Las fuentes se revisaron una por una.
-  - El equipo decidió la idea, el alcance y las reglas, y revisó el código.
+- **Trabajo previo.** El repositorio empezó el 26/11 con otra propuesta dentro del mismo evento (verificación de evidencia). Ese código salió de la rama principal y sigue en el historial, con el detalle en [docs/TRABAJO-PREVIO.md](docs/TRABAJO-PREVIO.md). La garantía no depende de él.
+- **Uso de IA.** Usamos asistencia de IA (Claude, de Anthropic, y otros modelos para búsquedas) en la investigación de leyes, competencia y datos, en el contrato, las pruebas, la web y esta documentación. Revisamos las fuentes una por una. El equipo definió la idea, el alcance y las reglas, y revisó el código.
 
 ## Licencia
-[MIT](LICENSE).
+
+[MIT](LICENSE)
