@@ -5,6 +5,8 @@ import "./hero.ts";
 import { Buffer } from "buffer";
 import {
   CONFIG,
+  MIN_MONTO,
+  MIN_PLAZO,
   aUnidades,
   agregarPen,
   alCambiarCuenta,
@@ -200,6 +202,7 @@ async function mostrarCuenta(a: string | undefined): Promise<void> {
   const el = $("#cuenta");
   if (!a) {
     estado(el, "Todavía no conectaste una billetera.");
+    void revisarRetirable(); // oculta el aviso de una cuenta anterior
     return;
   }
   try {
@@ -209,6 +212,65 @@ async function mostrarCuenta(a: string | undefined): Promise<void> {
     estado(el, `Cuenta ${corta(a)} · no encontrada en Testnet (puedes cargarle fondos de prueba gratis con Friendbot).`, "error");
   }
   if (idActual) void cargar(idActual);
+  else void revisarRetirable();
+}
+
+/** Caja para los pagos retenidos, justo debajo de la cuenta. */
+function cajaRetirable(): HTMLElement {
+  let caja = document.getElementById("retirable");
+  if (!caja) {
+    caja = document.createElement("div");
+    caja.id = "retirable";
+    caja.hidden = true;
+    $("#cuenta").after(caja);
+  }
+  return caja;
+}
+
+let pedidoRetirable = 0;
+
+/**
+ * Si un pago no se pudo enviar a la cuenta conectada (por ejemplo, porque no
+ * tenía habilitados los soles), el contrato lo guarda a su nombre. Aquí se
+ * muestra y se ofrece retirarlo.
+ */
+async function revisarRetirable(): Promise<void> {
+  const caja = cajaRetirable();
+  const mio = ++pedidoRetirable;
+  const a = cuenta();
+  let monto = 0n;
+  if (a) {
+    try {
+      monto = await leer<bigint>("retirable", { cuenta: a });
+    } catch {
+      monto = 0n; // despliegue anterior sin esta función, o la red falló
+    }
+  }
+  if (mio !== pedidoRetirable) return;
+  if (!a || monto <= 0n) {
+    caja.hidden = true;
+    caja.innerHTML = "";
+    return;
+  }
+  caja.hidden = false;
+  caja.innerHTML = `
+    <p class="aviso">Tienes ${soles(monto)} por cobrar de una garantía cerrada. No se pudo enviar a tu cuenta, quizás porque no tenía habilitados los soles de prueba. Habilítalos y retíralo cuando quieras.</p>
+    <button type="button">Retirar ${soles(monto)}</button>
+    <p class="status" aria-live="polite"></p>`;
+  const b = $<HTMLButtonElement>("button", caja);
+  const st = $<HTMLElement>(".status", caja);
+  b.addEventListener("click", () =>
+    accion(
+      st,
+      "Retirando",
+      async () => {
+        const cobrado = await escribir<bigint>("retirar", { cuenta: a });
+        await mostrarCuenta(cuenta());
+        return `Listo, retiraste ${soles(cobrado)}.`;
+      },
+      [b],
+    ),
+  );
 }
 alCambiarCuenta((a) => void mostrarCuenta(a));
 void mostrarCuenta(undefined);
@@ -263,6 +325,14 @@ $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
     if (!CONFIG.penSac) throw new Error("La app no está bien configurada.");
     const renta = aUnidades(String(f.get("renta")));
     const meses = BigInt(String(f.get("meses")));
+    if (renta * meses < MIN_MONTO) {
+      throw new Error(`La garantía debe ser de al menos ${soles(MIN_MONTO)}. Con esa renta da ${soles(renta * meses)}.`);
+    }
+    const plazos = PLAZOS[String(f.get("plazos")) as keyof typeof PLAZOS];
+    if (!plazos) throw new Error("Elige los plazos.");
+    if ([plazos.reclamo, plazos.respuesta, plazos.arbitro].some((p) => p < MIN_PLAZO)) {
+      throw new Error("Cada plazo debe ser de al menos 2 minutos.");
+    }
     const contrato = $<HTMLInputElement>("#form-crear input[name=contrato]").files!;
     const fotos = $<HTMLInputElement>("#form-crear input[name=acta]").files!;
     const actaJson = actaArchivo(checklistEntrada, "acta-entrada.json");
@@ -276,7 +346,7 @@ $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
         renta,
         monto: renta * meses,
         fin_contrato: finDelDia(String(f.get("fin"))),
-        plazos: PLAZOS[String(f.get("plazos")) as keyof typeof PLAZOS],
+        plazos,
         hash_contrato: Buffer.from(await hashArchivos(contrato)),
         acta_entrada: Buffer.from(await hashArchivos(acta)),
       },
@@ -329,6 +399,7 @@ async function cargar(id: bigint): Promise<void> {
     if (mio !== pedido) return;
     pintar(id, g, { acuerdo, salida, prorroga, histInq, histDueno });
     estado(el, "");
+    void revisarRetirable();
   } catch (e) {
     if (mio !== pedido) return;
     if (reloj) clearInterval(reloj);
@@ -408,6 +479,7 @@ function pintar(id: bigint, g: Garantia, x: Extra): void {
         <dt>Huella del contrato</dt><dd><code>${hex(t.hash_contrato).slice(0, 16)}…</code></dd>
         <dt>Huella del acta de entrada</dt><dd><code>${hex(t.acta_entrada).slice(0, 16)}…</code></dd>
         ${g.acta_salida ? `<dt>Huella del acta de salida</dt><dd><code>${hex(g.acta_salida).slice(0, 16)}…</code></dd>` : ""}
+        ${tag === "Cerrada" && g.hash_cierre ? `<dt>Huella del laudo o acuerdo</dt><dd><code title="${hex(g.hash_cierre)}">${hex(g.hash_cierre).slice(0, 16)}…</code></dd>` : ""}
       </dl>
       ${rubros ? `<p><strong>Reclamo por ${soles(g.reclamado)}</strong></p><ul>${rubros}</ul>` : ""}
       ${x.salida ? `<p class="aviso">Salida anticipada propuesta por ${x.salida.propone === g.dueno ? "el propietario" : "el inquilino"}. Falta que la otra parte la confirme, y hasta entonces no corre ningún plazo.</p>` : ""}

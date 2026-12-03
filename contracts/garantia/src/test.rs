@@ -2,7 +2,7 @@
 
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, Events, IssuerFlags, Ledger, StellarAssetContract},
     token::{StellarAssetClient, TokenClient},
     vec, Address, BytesN, Env,
 };
@@ -17,6 +17,7 @@ struct T<'a> {
     env: Env,
     c: GarantiaContractClient<'a>,
     pen: TokenClient<'a>,
+    sac: StellarAssetContract,
     dueno: Address,
     inquilino: Address,
     arbitro: Address,
@@ -48,12 +49,13 @@ fn setup<'a>() -> T<'a> {
     StellarAssetClient::new(&env, &sac.address()).mint(&inquilino, &(MONTO * 2));
     let pen = TokenClient::new(&env, &sac.address());
 
-    let id = env.register(GarantiaContract, (sac.address(),));
+    let id = env.register(GarantiaContract, (sac.address(), MIN_PLAZO));
     let c = GarantiaContractClient::new(&env, &id);
     T {
         env,
         c,
         pen,
+        sac,
         dueno,
         inquilino,
         arbitro,
@@ -109,6 +111,30 @@ fn saldo_inicial() -> i128 {
     MONTO * 2
 }
 
+/// Invariante de una garantía cerrada: no queda saldo y todo el monto se
+/// repartió entre las partes. Lo retenido para `retirar` ya está incluido en
+/// `pagado_dueno` o `devuelto_inquilino` (es lo asignado, se haya podido
+/// transferir o no). Además se publicó al menos un evento.
+fn cerrada_cuadra(t: &T, id: u64) {
+    let g = t.c.obtener(&id);
+    assert_eq!(g.estado, Estado::Cerrada);
+    assert_eq!(g.saldo, 0);
+    assert_eq!(g.pagado_dueno + g.devuelto_inquilino, g.terminos.monto);
+    let retenidos = t.c.retirable(&g.dueno) + t.c.retirable(&g.terminos.inquilino);
+    assert!(retenidos <= g.terminos.monto);
+}
+
+/// El último llamado al contrato publicó al menos un evento propio.
+fn hubo_eventos(t: &T) {
+    assert!(!t
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&t.c.address)
+        .events()
+        .is_empty());
+}
+
 #[test]
 fn crear_y_depositar() {
     let t = setup();
@@ -156,6 +182,51 @@ fn rechaza_terminos_invalidos() {
 }
 
 #[test]
+fn plazo_minimo_de_dos_minutos() {
+    let t = setup();
+    for i in 0..3 {
+        let mut malo = terminos(&t, MONTO);
+        let p = match i {
+            0 => &mut malo.plazos.reclamo,
+            1 => &mut malo.plazos.respuesta,
+            _ => &mut malo.plazos.arbitro,
+        };
+        *p = MIN_PLAZO - 1;
+        assert_eq!(t.c.try_crear(&t.dueno, &malo), Err(Ok(Error::PlazoInvalido)));
+    }
+    let mut justo = terminos(&t, MONTO);
+    justo.plazos = Plazos {
+        reclamo: MIN_PLAZO,
+        respuesta: MIN_PLAZO,
+        arbitro: MIN_PLAZO,
+    };
+    assert!(t.c.try_crear(&t.dueno, &justo).is_ok());
+}
+
+#[test]
+fn monto_minimo_de_cien_soles() {
+    let t = setup();
+    assert_eq!(MIN_MONTO, 100 * SOL);
+    assert_eq!(
+        t.c.try_crear(&t.dueno, &terminos(&t, MIN_MONTO - 1)),
+        Err(Ok(Error::MontoInvalido))
+    );
+    assert!(t.c.try_crear(&t.dueno, &terminos(&t, MIN_MONTO)).is_ok());
+}
+
+#[test]
+fn no_se_deposita_si_el_contrato_ya_termino() {
+    let t = setup();
+    let id = t.c.crear(&t.dueno, &terminos(&t, MONTO));
+    t.env.ledger().with_mut(|l| l.timestamp = FIN);
+    assert_eq!(
+        t.c.try_depositar(&id, &terminos(&t, MONTO)),
+        Err(Ok(Error::FinInvalido))
+    );
+    assert_eq!(t.c.obtener(&id).estado, Estado::Creada);
+}
+
+#[test]
 fn el_acta_de_entrada_tiene_que_coincidir() {
     let t = setup();
     let id = t.c.crear(&t.dueno, &terminos(&t, MONTO));
@@ -199,6 +270,7 @@ fn cancelar_antes_del_deposito() {
     let t = setup();
     let id = t.c.crear(&t.dueno, &terminos(&t, MONTO));
     t.c.cancelar(&id);
+    hubo_eventos(&t);
     assert_eq!(t.c.obtener(&id).estado, Estado::Cancelada);
     assert_eq!(
         t.c.try_depositar(&id, &terminos(&t, MONTO)),
@@ -211,9 +283,11 @@ fn conformidad_devuelve_todo_en_el_acto() {
     let t = setup();
     let id = en_salida(&t);
     t.c.dar_conformidad(&id);
+    hubo_eventos(&t);
+    cerrada_cuadra(&t, id);
     let g = t.c.obtener(&id);
-    assert_eq!(g.estado, Estado::Cerrada);
     assert_eq!(g.devuelto_inquilino, MONTO);
+    assert_eq!(g.hash_cierre, None);
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial());
     assert_eq!(t.pen.balance(&t.c.address), 0);
 }
@@ -229,7 +303,7 @@ fn sin_reclamo_vuelve_solo_al_vencer_la_ventana() {
     avanzar(&t, 72 * HORA + 1);
     t.c.devolver_sin_reclamo(&id);
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial());
-    assert_eq!(t.c.obtener(&id).estado, Estado::Cerrada);
+    cerrada_cuadra(&t, id);
 }
 
 #[test]
@@ -280,6 +354,7 @@ fn reclamo_por_limpieza_con_prueba() {
     assert_eq!(g.devuelto_inquilino, MONTO - limpieza);
     t.c.aceptar_reclamo(&id);
     assert_eq!(t.c.obtener(&id).pagado_dueno, limpieza);
+    cerrada_cuadra(&t, id);
 }
 
 #[test]
@@ -315,8 +390,7 @@ fn inquilino_acepta_el_reclamo() {
     let id = en_salida(&t);
     t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::RentaImpaga, RENTA)]);
     t.c.aceptar_reclamo(&id);
-    let g = t.c.obtener(&id);
-    assert_eq!(g.estado, Estado::Cerrada);
+    cerrada_cuadra(&t, id);
     assert_eq!(t.pen.balance(&t.dueno), RENTA);
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial() - RENTA);
 }
@@ -334,6 +408,7 @@ fn reclamo_queda_firme_si_el_inquilino_calla() {
     assert_eq!(t.c.try_disputar(&id), Err(Ok(Error::FueraDePlazo)));
     t.c.ejecutar_reclamo_firme(&id);
     assert_eq!(t.pen.balance(&t.dueno), 300 * SOL);
+    cerrada_cuadra(&t, id);
 }
 
 #[test]
@@ -349,6 +424,9 @@ fn laudo_entre_cero_y_lo_reclamado() {
         Err(Ok(Error::LaudoExcedeReclamo))
     );
     t.c.laudar(&id, &(400 * SOL), &h(&t.env, 5));
+    hubo_eventos(&t);
+    cerrada_cuadra(&t, id);
+    assert_eq!(t.c.obtener(&id).hash_cierre, Some(h(&t.env, 5)));
     assert_eq!(t.pen.balance(&t.dueno), 400 * SOL);
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial() - 400 * SOL);
     assert_eq!(t.pen.balance(&t.c.address), 0);
@@ -370,6 +448,8 @@ fn si_el_arbitro_no_decide_vuelve_todo_al_inquilino() {
         Err(Ok(Error::FueraDePlazo))
     );
     t.c.liquidar_sin_laudo(&id);
+    cerrada_cuadra(&t, id);
+    assert_eq!(t.c.obtener(&id).hash_cierre, None);
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial());
     assert_eq!(t.pen.balance(&t.dueno), 0);
 }
@@ -387,8 +467,9 @@ fn acuerdo_de_conciliacion() {
         Err(Ok(Error::MismaParte))
     );
     t.c.aceptar_acuerdo(&id, &t.dueno, &(250 * SOL), &h(&t.env, 6));
+    cerrada_cuadra(&t, id);
     let g = t.c.obtener(&id);
-    assert_eq!(g.estado, Estado::Cerrada);
+    assert_eq!(g.hash_cierre, Some(h(&t.env, 6)));
     assert_eq!(t.pen.balance(&t.dueno), 250 * SOL);
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial() - 250 * SOL);
 }
@@ -617,4 +698,96 @@ fn proponer_un_acuerdo_cuenta_como_disputa() {
         t.c.try_ejecutar_reclamo_firme(&id),
         Err(Ok(Error::EstadoInvalido))
     );
+}
+
+#[test]
+fn un_pago_que_no_se_puede_recibir_queda_para_retirar() {
+    let t = setup();
+    let id = en_salida(&t);
+    // El inquilino deja de poder recibir el PEN (como si borrara o limitara
+    // su línea de confianza).
+    t.sac.issuer().set_flag(IssuerFlags::RevocableFlag);
+    let admin = StellarAssetClient::new(&t.env, &t.pen.address);
+    admin.set_authorized(&t.inquilino, &false);
+
+    // El cierre no revierte: el monto queda retenido a su nombre.
+    t.c.dar_conformidad(&id);
+    hubo_eventos(&t);
+    cerrada_cuadra(&t, id);
+    assert_eq!(t.c.obtener(&id).devuelto_inquilino, MONTO);
+    assert_eq!(t.c.retirable(&t.inquilino), MONTO);
+    assert_eq!(t.c.retirable(&t.dueno), 0);
+    assert_eq!(t.pen.balance(&t.c.address), MONTO);
+    assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial() - MONTO);
+
+    // Mientras siga sin poder recibir, retirar falla y el saldo sigue ahí.
+    assert!(t.c.try_retirar(&t.inquilino).is_err());
+    assert_eq!(t.c.retirable(&t.inquilino), MONTO);
+
+    // Con la línea habilitada de nuevo, lo cobra.
+    admin.set_authorized(&t.inquilino, &true);
+    assert_eq!(t.c.retirar(&t.inquilino), MONTO);
+    hubo_eventos(&t);
+    assert_eq!(t.c.retirable(&t.inquilino), 0);
+    assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial());
+    assert_eq!(t.pen.balance(&t.c.address), 0);
+    assert_eq!(
+        t.c.try_retirar(&t.inquilino),
+        Err(Ok(Error::NadaQueRetirar))
+    );
+}
+
+#[test]
+fn lo_retenido_se_acumula_por_cuenta() {
+    let t = setup();
+    t.sac.issuer().set_flag(IssuerFlags::RevocableFlag);
+    let admin = StellarAssetClient::new(&t.env, &t.pen.address);
+    let id = en_salida(&t);
+    admin.set_authorized(&t.inquilino, &false);
+    // Lo no reclamado (devuelto en el acto) queda retenido.
+    t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, 1_000 * SOL)]);
+    assert_eq!(t.c.retirable(&t.inquilino), MONTO - 1_000 * SOL);
+    // El inquilino puede disputar aunque no pueda recibir.
+    t.c.disputar(&id);
+    t.c.laudar(&id, &(400 * SOL), &h(&t.env, 5));
+    cerrada_cuadra(&t, id);
+    assert_eq!(t.c.retirable(&t.inquilino), MONTO - 400 * SOL);
+    assert_eq!(t.pen.balance(&t.dueno), 400 * SOL);
+    admin.set_authorized(&t.inquilino, &true);
+    assert_eq!(t.c.retirar(&t.inquilino), MONTO - 400 * SOL);
+    assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial() - 400 * SOL);
+    assert_eq!(t.pen.balance(&t.c.address), 0);
+}
+
+#[test]
+fn cualquiera_puede_extender_un_historial() {
+    let t = setup();
+    // Sin historial no hace nada (y no falla).
+    t.c.extender_historial(&t.inquilino);
+    let id = en_salida(&t);
+    t.c.dar_conformidad(&id);
+    let antes = t.c.historial(&t.inquilino);
+    t.c.extender_historial(&t.inquilino);
+    assert_eq!(t.c.historial(&t.inquilino), antes);
+    assert_eq!(antes.como_inquilino, 1);
+}
+
+#[test]
+fn el_minimo_de_produccion_rechaza_plazos_cortos() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let emisor = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(emisor);
+    let id = env.register(GarantiaContract, (sac.address(), MIN_PLAZO_PRODUCCION));
+    let c = GarantiaContractClient::new(&env, &id);
+    assert_eq!(c.min_plazo(), MIN_PLAZO_PRODUCCION);
+}
+
+#[test]
+#[should_panic]
+fn no_se_despliega_con_un_minimo_menor_al_piso() {
+    let env = Env::default();
+    let emisor = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(emisor);
+    env.register(GarantiaContract, (sac.address(), 1u64));
 }

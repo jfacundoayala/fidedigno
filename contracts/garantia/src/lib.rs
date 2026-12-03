@@ -21,10 +21,19 @@
 //!   todo vuelve al inquilino.
 //! - Cada cierre suma al historial público de las dos cuentas: una
 //!   reputación de alquiler portátil y verificable, sin datos personales.
+//!   Cualquiera puede renovar su almacenamiento con `extender_historial`.
+//! - El cierre por laudo o acuerdo guarda la huella del documento
+//!   (`hash_cierre`).
+//! - Los pagos no se pueden trabar: si una cuenta no puede recibir el PEN
+//!   (borró o limitó su línea de confianza), el monto queda a su nombre y lo
+//!   cobra cuando quiera con `retirar`. Se consulta con `retirable`.
+//! - Mínimos: la garantía es de al menos S/ 100 y cada plazo de al menos
+//!   2 minutos.
 
 #![no_std]
 
 use soroban_sdk::{
+    panic_with_error,
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN,
     Env, Vec,
 };
@@ -35,6 +44,16 @@ mod test;
 pub const MAX_RUBROS: u32 = 10;
 /// Tope de cualquier plazo: un año.
 pub const MAX_PLAZO: u64 = 365 * 24 * 60 * 60;
+/// Piso absoluto de cualquier plazo: 2 minutos. El mínimo real de cada
+/// despliegue se fija en el constructor y nunca puede ser menor a este.
+/// En Testnet se usa 120 s para la demo; en producción, 72 h.
+pub const MIN_PLAZO: u64 = 120;
+/// Mínimo recomendado para producción: 72 horas. Sin notificaciones, menos de
+/// tres días deja al inquilino expuesto a perder un plazo un fin de semana.
+pub const MIN_PLAZO_PRODUCCION: u64 = 72 * 60 * 60;
+/// Mínimo de la garantía: S/ 100 (el PEN tiene 7 decimales). Evita inflar
+/// el historial con garantías de centavos.
+pub const MIN_MONTO: i128 = 100 * 10_000_000;
 /// Tope de la garantía, en rentas.
 pub const MAX_RENTAS: i128 = 3;
 /// Tope de la duración del contrato (o de una prórroga) desde hoy: 5 años.
@@ -54,6 +73,10 @@ enum DataKey {
     Historial(Address),
     /// El único token que acepta este despliegue (el PEN).
     Token,
+    /// Plazo mínimo de este despliegue, fijado en el constructor.
+    MinPlazo,
+    /// Pagos que no se pudieron transferir y esperan `retirar`.
+    Retirable(Address),
 }
 
 #[contracttype]
@@ -183,6 +206,8 @@ pub struct Garantia {
     pub disputa_en: u64,
     pub pagado_dueno: i128,
     pub devuelto_inquilino: i128,
+    /// Huella del laudo o del acuerdo con que se cerró (si fue así).
+    pub hash_cierre: Option<BytesN<32>>,
 }
 
 #[contracterror]
@@ -215,14 +240,39 @@ pub enum Error {
     TerminosDistintos = 22,
     /// El token no es el que acepta este despliegue.
     TokenNoPermitido = 23,
+    /// La cuenta no tiene pagos retenidos para retirar.
+    NadaQueRetirar = 24,
 }
 
 #[contractevent]
 pub struct Creada {
     #[topic]
     pub id: u64,
+    #[topic]
     pub dueno: Address,
+    #[topic]
     pub inquilino: Address,
+    pub monto: i128,
+}
+
+#[contractevent]
+pub struct Cancelada {
+    #[topic]
+    pub id: u64,
+}
+
+/// Un pago que no se pudo transferir y quedó a nombre de la cuenta.
+#[contractevent]
+pub struct PagoRetenido {
+    #[topic]
+    pub cuenta: Address,
+    pub monto: i128,
+}
+
+#[contractevent]
+pub struct Retirado {
+    #[topic]
+    pub cuenta: Address,
     pub monto: i128,
 }
 
@@ -239,6 +289,8 @@ pub struct Salida {
     pub id: u64,
     pub acta: BytesN<32>,
     pub por: Address,
+    /// Quien confirmó la salida anticipada (None si alcanzó una firma).
+    pub confirma: Option<Address>,
 }
 
 #[contractevent]
@@ -283,6 +335,7 @@ pub struct AcuerdoPropuesto {
     pub id: u64,
     pub propone: Address,
     pub al_dueno: i128,
+    pub hash: BytesN<32>,
 }
 
 /// Cierre de una garantía: cuánto fue a cada uno y por qué.
@@ -294,6 +347,8 @@ pub struct Cerrada {
     pub motivo: Motivo,
     pub al_dueno: i128,
     pub al_inquilino: i128,
+    /// Huella del laudo o del acuerdo, si el cierre fue por uno de ellos.
+    pub hash: Option<BytesN<32>>,
 }
 
 #[contracttype]
@@ -316,8 +371,21 @@ impl GarantiaContract {
     /// Al desplegar se fija el único token que se acepta (el PEN). Así nadie
     /// puede armar garantías con un token propio sin valor para inflar su
     /// historial.
-    pub fn __constructor(env: Env, token: Address) {
+    ///
+    /// También se fija el plazo mínimo de reclamo, respuesta y árbitro
+    /// (120 s en Testnet para la demo, 72 h en producción). Queda grabado y
+    /// nadie lo puede cambiar después.
+    pub fn __constructor(env: Env, token: Address, min_plazo: u64) {
+        if min_plazo < MIN_PLAZO || min_plazo > MAX_PLAZO {
+            panic_with_error!(&env, Error::PlazoInvalido);
+        }
         env.storage().instance().set(&DataKey::Token, &token);
+        env.storage().instance().set(&DataKey::MinPlazo, &min_plazo);
+    }
+
+    /// El plazo mínimo de este despliegue, en segundos.
+    pub fn min_plazo(env: Env) -> u64 {
+        env.storage().instance().get(&DataKey::MinPlazo).unwrap()
     }
 
     /// El token que acepta este despliegue.
@@ -354,6 +422,7 @@ impl GarantiaContract {
             disputa_en: 0,
             pagado_dueno: 0,
             devuelto_inquilino: 0,
+            hash_cierre: None,
         };
         guardar(&env, id, &g);
 
@@ -374,6 +443,7 @@ impl GarantiaContract {
         exigir(&g, Estado::Creada)?;
         g.estado = Estado::Cancelada;
         guardar(&env, id, &g);
+        Cancelada { id }.publish(&env);
         Ok(())
     }
 
@@ -389,8 +459,12 @@ impl GarantiaContract {
         if terminos != g.terminos {
             return Err(Error::TerminosDistintos);
         }
+        // Si el contrato de alquiler ya terminó, no tiene sentido depositar.
+        if env.ledger().timestamp() >= g.terminos.fin_contrato {
+            return Err(Error::FinInvalido);
+        }
 
-        token::Client::new(&env, &g.terminos.token).transfer(
+        token::TokenClient::new(&env, &g.terminos.token).transfer(
             &g.terminos.inquilino,
             &env.current_contract_address(),
             &g.terminos.monto,
@@ -423,7 +497,7 @@ impl GarantiaContract {
         no_vacio(&env, &acta_salida)?;
 
         if env.ledger().timestamp() >= g.terminos.fin_contrato {
-            salir(&env, id, &mut g, por, acta_salida);
+            salir(&env, id, &mut g, por, acta_salida, None);
         } else {
             let key = DataKey::SalidaPropuesta(id);
             env.storage().persistent().set(
@@ -460,7 +534,7 @@ impl GarantiaContract {
         if p.acta != acta {
             return Err(Error::PropuestaDistinta);
         }
-        salir(&env, id, &mut g, p.propone, p.acta);
+        salir(&env, id, &mut g, p.propone, p.acta, Some(por));
         Ok(())
     }
 
@@ -533,7 +607,7 @@ impl GarantiaContract {
         let mut g = cargar(&env, id)?;
         g.dueno.require_auth();
         exigir(&g, Estado::EnSalida)?;
-        cerrar(&env, id, &mut g, 0, Motivo::Conformidad);
+        cerrar(&env, id, &mut g, 0, Motivo::Conformidad, None);
         Ok(())
     }
 
@@ -544,7 +618,7 @@ impl GarantiaContract {
         if !vencido(&env, g.salida_en, g.terminos.plazos.reclamo) {
             return Err(Error::TodaviaEnPlazo);
         }
-        cerrar(&env, id, &mut g, 0, Motivo::SinReclamo);
+        cerrar(&env, id, &mut g, 0, Motivo::SinReclamo, None);
         Ok(())
     }
 
@@ -577,7 +651,7 @@ impl GarantiaContract {
 
         let devuelto = g.saldo - total;
         if devuelto > 0 {
-            pagar(&env, &g, &g.terminos.inquilino.clone(), devuelto);
+            pagar(&env, &g.terminos.token, &g.terminos.inquilino, devuelto);
             g.devuelto_inquilino += devuelto;
             g.saldo = total;
         }
@@ -602,7 +676,7 @@ impl GarantiaContract {
         g.terminos.inquilino.require_auth();
         exigir(&g, Estado::Reclamada)?;
         let reclamado = g.reclamado;
-        cerrar(&env, id, &mut g, reclamado, Motivo::ReclamoAceptado);
+        cerrar(&env, id, &mut g, reclamado, Motivo::ReclamoAceptado, None);
         Ok(())
     }
 
@@ -631,7 +705,7 @@ impl GarantiaContract {
             return Err(Error::TodaviaEnPlazo);
         }
         let reclamado = g.reclamado;
-        cerrar(&env, id, &mut g, reclamado, Motivo::ReclamoFirme);
+        cerrar(&env, id, &mut g, reclamado, Motivo::ReclamoFirme, None);
         Ok(())
     }
 
@@ -671,7 +745,7 @@ impl GarantiaContract {
             &Acuerdo {
                 propone: por.clone(),
                 al_dueno,
-                hash,
+                hash: hash.clone(),
             },
         );
         env.storage()
@@ -681,6 +755,7 @@ impl GarantiaContract {
             id,
             propone: por,
             al_dueno,
+            hash,
         }
         .publish(&env);
         Ok(())
@@ -708,7 +783,14 @@ impl GarantiaContract {
         if acuerdo.al_dueno != al_dueno || acuerdo.hash != hash {
             return Err(Error::PropuestaDistinta);
         }
-        cerrar(&env, id, &mut g, acuerdo.al_dueno, Motivo::Acuerdo);
+        cerrar(
+            &env,
+            id,
+            &mut g,
+            acuerdo.al_dueno,
+            Motivo::Acuerdo,
+            Some(acuerdo.hash),
+        );
         Ok(())
     }
 
@@ -727,7 +809,7 @@ impl GarantiaContract {
             return Err(Error::LaudoExcedeReclamo);
         }
         no_vacio(&env, &hash_laudo)?;
-        cerrar(&env, id, &mut g, al_dueno, Motivo::Laudo);
+        cerrar(&env, id, &mut g, al_dueno, Motivo::Laudo, Some(hash_laudo));
         Ok(())
     }
 
@@ -739,8 +821,38 @@ impl GarantiaContract {
         if !vencido(&env, g.disputa_en, g.terminos.plazos.arbitro) {
             return Err(Error::TodaviaEnPlazo);
         }
-        cerrar(&env, id, &mut g, 0, Motivo::ArbitroSinDecidir);
+        cerrar(&env, id, &mut g, 0, Motivo::ArbitroSinDecidir, None);
         Ok(())
+    }
+
+    /// La cuenta cobra los pagos que quedaron retenidos a su nombre porque
+    /// no podía recibir el PEN (por ejemplo, sin línea de confianza).
+    /// Devuelve el monto cobrado.
+    pub fn retirar(env: Env, cuenta: Address) -> Result<i128, Error> {
+        cuenta.require_auth();
+        let key = DataKey::Retirable(cuenta.clone());
+        let monto: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        if monto <= 0 {
+            return Err(Error::NadaQueRetirar);
+        }
+        // Primero se borra el saldo y después se transfiere.
+        env.storage().persistent().remove(&key);
+        let token: Address = env.storage().instance().get(&DataKey::Token).unwrap();
+        token::TokenClient::new(&env, &token).transfer(
+            &env.current_contract_address(),
+            &cuenta,
+            &monto,
+        );
+        Retirado { cuenta, monto }.publish(&env);
+        Ok(monto)
+    }
+
+    /// Lo que la cuenta tiene retenido para cobrar con `retirar`.
+    pub fn retirable(env: Env, cuenta: Address) -> i128 {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Retirable(cuenta))
+            .unwrap_or(0)
     }
 
     pub fn obtener(env: Env, id: u64) -> Result<Garantia, Error> {
@@ -784,8 +896,13 @@ impl GarantiaContract {
     /// abierta (y de sus propuestas), para que no se archive en un contrato
     /// de años.
     pub fn extender(env: Env, id: u64) -> Result<(), Error> {
-        let g = cargar(&env, id)?;
-        guardar(&env, id, &g);
+        // Solo se carga para confirmar que existe; no se reescribe.
+        cargar(&env, id)?;
+        env.storage().persistent().extend_ttl(
+            &DataKey::Garantia(id),
+            TTL_UMBRAL,
+            env.storage().max_ttl(),
+        );
         for key in [
             DataKey::Acuerdo(id),
             DataKey::SalidaPropuesta(id),
@@ -803,6 +920,17 @@ impl GarantiaContract {
         Ok(())
     }
 
+    /// Cualquiera puede renovar el almacenamiento del historial de una
+    /// cuenta, para que su reputación no se archive.
+    pub fn extender_historial(env: Env, cuenta: Address) {
+        let key = DataKey::Historial(cuenta);
+        if env.storage().persistent().has(&key) {
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+        }
+    }
+
     /// Cantidad de garantías creadas (los ids van de 1 a este número).
     pub fn total(env: Env) -> u64 {
         env.storage()
@@ -817,7 +945,7 @@ fn validar_terminos(env: &Env, dueno: &Address, t: &Terminos) -> Result<(), Erro
     if t.token != token {
         return Err(Error::TokenNoPermitido);
     }
-    if t.renta <= 0 || t.monto <= 0 {
+    if t.renta <= 0 || t.monto < MIN_MONTO {
         return Err(Error::MontoInvalido);
     }
     let tope = t
@@ -830,8 +958,9 @@ fn validar_terminos(env: &Env, dueno: &Address, t: &Terminos) -> Result<(), Erro
     if *dueno == t.inquilino || *dueno == t.arbitro || t.inquilino == t.arbitro {
         return Err(Error::PartesRepetidas);
     }
+    let min_plazo: u64 = env.storage().instance().get(&DataKey::MinPlazo).unwrap();
     for p in [t.plazos.reclamo, t.plazos.respuesta, t.plazos.arbitro] {
-        if p == 0 || p > MAX_PLAZO {
+        if p < min_plazo || p > MAX_PLAZO {
             return Err(Error::PlazoInvalido);
         }
     }
@@ -843,14 +972,27 @@ fn validar_terminos(env: &Env, dueno: &Address, t: &Terminos) -> Result<(), Erro
 }
 
 /// La salida queda hecha: empieza la ventana de reclamo.
-fn salir(env: &Env, id: u64, g: &mut Garantia, por: Address, acta: BytesN<32>) {
+fn salir(
+    env: &Env,
+    id: u64,
+    g: &mut Garantia,
+    por: Address,
+    acta: BytesN<32>,
+    confirma: Option<Address>,
+) {
     g.acta_salida = Some(acta.clone());
     g.salida_en = env.ledger().timestamp();
     g.estado = Estado::EnSalida;
     guardar(env, id, g);
     env.storage().persistent().remove(&DataKey::SalidaPropuesta(id));
     env.storage().persistent().remove(&DataKey::Prorroga(id));
-    Salida { id, acta, por }.publish(env);
+    Salida {
+        id,
+        acta,
+        por,
+        confirma,
+    }
+    .publish(env);
 }
 
 /// Suma una garantía cerrada al historial de las dos cuentas.
@@ -934,38 +1076,67 @@ fn borrar_acuerdo(env: &Env, id: u64) {
     env.storage().persistent().remove(&DataKey::Acuerdo(id));
 }
 
-fn pagar(env: &Env, g: &Garantia, a: &Address, monto: i128) {
-    if monto > 0 {
-        token::Client::new(env, &g.terminos.token).transfer(
+/// Transfiere `monto` a la cuenta. Si la transferencia falla (por ejemplo,
+/// porque la cuenta borró o limitó su línea de confianza del PEN), el monto
+/// queda retenido a su nombre para `retirar`. Así ninguna parte puede trabar
+/// el cierre negándose a recibir.
+fn pagar(env: &Env, token: &Address, a: &Address, monto: i128) {
+    if monto <= 0 {
+        return;
+    }
+    let pagado = matches!(
+        token::TokenClient::new(env, token).try_transfer(
             &env.current_contract_address(),
             a,
             &monto,
-        );
+        ),
+        Ok(Ok(()))
+    );
+    if !pagado {
+        let key = DataKey::Retirable(a.clone());
+        let previo: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+        env.storage().persistent().set(&key, &(previo + monto));
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+        PagoRetenido {
+            cuenta: a.clone(),
+            monto,
+        }
+        .publish(env);
     }
 }
 
 /// Paga `al_dueno` al dueño y el resto del saldo al inquilino, y cierra.
-fn cerrar(env: &Env, id: u64, g: &mut Garantia, al_dueno: i128, motivo: Motivo) {
+/// `hash` es la huella del laudo o del acuerdo, si el cierre fue por uno.
+fn cerrar(
+    env: &Env,
+    id: u64,
+    g: &mut Garantia,
+    al_dueno: i128,
+    motivo: Motivo,
+    hash: Option<BytesN<32>>,
+) {
     let al_inquilino = g.saldo - al_dueno;
     // Primero se actualiza el estado y después se transfiere.
     g.saldo = 0;
     g.pagado_dueno += al_dueno;
     g.devuelto_inquilino += al_inquilino;
     g.estado = Estado::Cerrada;
+    g.hash_cierre = hash.clone();
     guardar(env, id, g);
     borrar_acuerdo(env, id);
     anotar_historial(env, g);
 
-    let dueno = g.dueno.clone();
-    let inquilino = g.terminos.inquilino.clone();
-    pagar(env, g, &dueno, al_dueno);
-    pagar(env, g, &inquilino, al_inquilino);
+    pagar(env, &g.terminos.token, &g.dueno, al_dueno);
+    pagar(env, &g.terminos.token, &g.terminos.inquilino, al_inquilino);
 
     Cerrada {
         id,
         motivo,
         al_dueno,
         al_inquilino,
+        hash,
     }
     .publish(env);
 }

@@ -148,6 +148,8 @@ export interface Garantia {
   disputa_en: bigint;
   pagado_dueno: bigint;
   devuelto_inquilino: bigint;
+  /** Huella del laudo o del acuerdo con que se cerró (los despliegues viejos no la tienen). */
+  hash_cierre?: Uint8Array;
 }
 export interface Acuerdo {
   propone: string;
@@ -172,13 +174,13 @@ export interface Historial {
 
 /** Mensajes en castellano para los errores del contrato (por código). */
 const ERRORES: Record<number, string> = {
-  1: "El monto no es válido.",
+  1: "El monto no es válido. La garantía debe ser de al menos S/ 100.00 y ningún monto puede ser negativo ni superar el saldo.",
   2: "La garantía no puede superar 3 rentas.",
-  3: "El dueño, el inquilino y el árbitro deben ser cuentas distintas.",
-  4: "Un plazo no es válido.",
+  3: "El propietario, el inquilino y el árbitro deben ser cuentas distintas.",
+  4: "Cada plazo debe ser de al menos 2 minutos y como máximo 1 año.",
   5: "No existe una garantía con ese número.",
   6: "Esa acción no corresponde al estado actual de la garantía.",
-  7: "El acta de entrada no coincide con la que firmó el dueño.",
+  7: "El acta de entrada no coincide con la que firmó el propietario.",
   8: "Tu cuenta no es parte de esta garantía.",
   9: "El plazo ya venció.",
   10: "Todavía no venció el plazo.",
@@ -190,12 +192,17 @@ const ERRORES: Record<number, string> = {
   16: "Esta propuesta la tiene que aceptar la otra parte.",
   17: "Falta el archivo (hash vacío).",
   18: "No hay una salida propuesta para confirmar.",
-  19: "La fecha de fin del contrato no es válida (debe ser una fecha futura, de hasta 5 años desde hoy).",
+  19: "La fecha de fin del contrato no es válida o ya pasó (debe ser una fecha futura, de hasta 5 años desde hoy).",
   20: "No hay una prórroga propuesta.",
   21: "La otra parte cambió la propuesta. Recarga la página y revísala antes de firmar.",
   22: "Los términos cambiaron. Revísalos antes de depositar.",
   23: "Este contrato solo acepta el PEN configurado.",
+  24: "Tu cuenta no tiene pagos pendientes para retirar.",
 };
+
+/** Mínimos del contrato (MIN_MONTO y MIN_PLAZO). */
+export const MIN_MONTO = 100n * UNIDAD;
+export const MIN_PLAZO = 120n;
 
 export function mensajeDeError(e: unknown): string {
   const texto =
