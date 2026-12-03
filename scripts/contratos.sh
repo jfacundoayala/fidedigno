@@ -14,7 +14,7 @@ set -euo pipefail
 
 # El mismo CLI que usa el workflow oficial de stellar.expert.
 CLI_VERSION=28.1.0
-# Versión fija de Rust para que el build sea reproducible (el wasm desplegado sale de esta).
+# Versión fija de Rust para las pruebas locales. El wasm desplegado sale del release oficial.
 RUST_VERSION=1.99.1
 raiz="$(pwd -W 2>/dev/null || pwd)"
 export MSYS_NO_PATHCONV=1
