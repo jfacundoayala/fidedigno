@@ -13,7 +13,7 @@
 
 | | |
 |---|---|
-| **App** | https://fidedigno-rho.vercel.app |
+| **App** | https://fidedigno-codember.vercel.app |
 | **Contrato en Testnet** | [`CBCM35I5KHBO5QJNWQVAHCULVOCO6XIAGV4LVIC2A3MTNY7KBS2OF2K5`](https://stellar.expert/explorer/testnet/contract/CBCM35I5KHBO5QJNWQVAHCULVOCO6XIAGV4LVIC2A3MTNY7KBS2OF2K5) |
 | **Evidencia paso a paso** | [docs/evidencia/GARANTIA-TESTNET.md](docs/evidencia/GARANTIA-TESTNET.md) |
 | **Video** | (se agrega al entregar) |
