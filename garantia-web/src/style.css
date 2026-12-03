@@ -526,6 +526,25 @@ h1 em {
   max-width: 19rem;
 }
 
+/* La portada entra con una animación de CSS (no depende de JS) */
+.hero .revelar {
+  opacity: 1;
+  transform: none;
+  transition: none;
+  animation: entrar 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.hero .eyebrow { animation-delay: 0.05s; }
+.hero h1 { animation-delay: 0.12s; }
+.hero .hero-lead { animation-delay: 0.22s; }
+.hero .hero-cta { animation-delay: 0.32s; }
+.hero .hero-visual { animation-delay: 0.25s; }
+
+@keyframes entrar {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+
 /* Aparición al hacer scroll */
 .revelar {
   opacity: 0;
@@ -985,6 +1004,24 @@ footer p {
   }
   .red {
     display: none;
+  }
+  .hero-visual {
+    min-height: 0;
+    padding: 1.5rem 0 0.5rem;
+  }
+  .chip-a {
+    top: 0;
+    left: 0;
+  }
+  .chip-b {
+    display: none;
+  }
+  .moneda {
+    right: 4%;
+  }
+  .hero-cta .boton {
+    flex: 1 1 100%;
+    justify-content: center;
   }
 }
 

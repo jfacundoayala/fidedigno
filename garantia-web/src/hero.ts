@@ -88,6 +88,8 @@ function contar(): void {
           if (p < 1) requestAnimationFrame(paso);
         };
         requestAnimationFrame(paso);
+        // Por si el navegador frena las animaciones: el valor final siempre queda.
+        window.setTimeout(() => (el.textContent = pre + formato(fin, decimales) + suf), 1600);
       }
     },
     { threshold: 0.4 },
