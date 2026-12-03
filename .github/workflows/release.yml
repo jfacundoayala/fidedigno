@@ -80,5 +80,9 @@ jobs:
             --arg packageName "$PAQUETE" \
             '{repository:$repository, commitHash:$commitHash, jobId:$jobId, runId:$runId, contractHash:$contractHash, packageName:$packageName}')
           echo "$JSON"
-          curl -sS -X POST "https://api.stellar.expert/explorer/public/contract-validation/match" \
-            -H "Content-Type: application/json" -d "$JSON" --max-time 15 || true
+          # Se avisa a las dos redes: el contrato vive en Testnet.
+          for red in testnet public; do
+            echo "== $red"
+            curl -sS -X POST "https://api.stellar.expert/explorer/${red}/contract-validation/match"               -H "Content-Type: application/json" -d "$JSON" --max-time 30 || true
+            echo
+          done
