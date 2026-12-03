@@ -13,6 +13,8 @@
 set -euo pipefail
 
 CLI_VERSION=30.0.1
+# Versión fija de Rust para que el build sea reproducible (el wasm desplegado sale de esta).
+RUST_VERSION=1.99.1
 raiz="$(pwd -W 2>/dev/null || pwd)"
 export MSYS_NO_PATHCONV=1
 
@@ -25,7 +27,7 @@ docker run --rm \
   -e CARGO_TARGET_DIR=/cache \
   -e CLI_VERSION="${CLI_VERSION}" \
   -w /work \
-  rust:1 bash -c '
+  "rust:${RUST_VERSION}" bash -c '
     set -e
     export PATH="/opt/bin:${PATH}"
     if [ ! -x /opt/bin/stellar ]; then
