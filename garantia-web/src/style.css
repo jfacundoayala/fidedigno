@@ -526,12 +526,19 @@ h1 em {
   max-width: 19rem;
 }
 
-/* La portada entra con una animación de CSS (no depende de JS) */
+/* La portada entra con una animación de CSS (no depende de JS). Solo se
+   desplaza, sin ocultarse, así el texto se pinta desde el primer cuadro y
+   no retrasa el LCP. */
 .hero .revelar {
   opacity: 1;
   transform: none;
   transition: none;
-  animation: entrar 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: entrar-portada 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes entrar-portada {
+  from { transform: translateY(14px); }
+  to { transform: none; }
 }
 
 .hero .eyebrow { animation-delay: 0.05s; }
