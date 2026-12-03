@@ -74,11 +74,17 @@ function kit(): ReturnType<typeof cargarKit> {
 }
 
 export function iniciarBilleteras(contenedor: HTMLElement): void {
-  void kit()
-    .then((k) => k.createButton(contenedor))
-    .catch(() => {
-      contenedor.textContent = "No se pudieron cargar las billeteras. Recarga la página.";
-    });
+  const cargar = () =>
+    void kit()
+      .then((k) => k.createButton(contenedor))
+      .catch(() => {
+        contenedor.textContent = "No se pudieron cargar las billeteras. Recarga la página.";
+      });
+  // El kit pesa unos 250 kB. Se carga cuando la página ya se pintó, para no frenar la portada.
+  const enReposo = () =>
+    "requestIdleCallback" in window ? window.requestIdleCallback(cargar, { timeout: 1500 }) : setTimeout(cargar, 200);
+  if (document.readyState === "complete") enReposo();
+  else window.addEventListener("load", enReposo, { once: true });
 }
 
 export function alCambiarCuenta(fn: (a: string | undefined) => void): void {
