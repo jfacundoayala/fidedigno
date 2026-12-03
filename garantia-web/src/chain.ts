@@ -21,7 +21,7 @@ const HORIZON_URL = "https://horizon-testnet.stellar.org";
 const env = import.meta.env;
 /** Despliegue público en Testnet (ver docs/evidencia/GARANTIA-TESTNET.md). Se puede cambiar con un .env. */
 const TESTNET = {
-  garantia: "CDX6XEBO3EIU5VWOQH5C4AIQRHZ54FYCYJ3LQFLQCYJ3SQOENRZ7YBF7",
+  garantia: "CBCM35I5KHBO5QJNWQVAHCULVOCO6XIAGV4LVIC2A3MTNY7KBS2OF2K5",
   canilla: "CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD",
   penSac: "CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ",
   penEmisor: "GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF",
@@ -117,6 +117,21 @@ export interface Acuerdo {
   al_dueno: bigint;
   hash: Uint8Array;
 }
+export interface SalidaPropuesta {
+  propone: string;
+  acta: Uint8Array;
+}
+export interface Prorroga {
+  propone: string;
+  nuevo_fin: bigint;
+}
+export interface Historial {
+  como_inquilino: number;
+  devueltas_completas: number;
+  como_dueno: number;
+  con_reclamo: number;
+  disputas: number;
+}
 
 /** Mensajes en castellano para los errores del contrato (por código). */
 const ERRORES: Record<number, string> = {
@@ -137,6 +152,9 @@ const ERRORES: Record<number, string> = {
   15: "No hay un acuerdo propuesto.",
   16: "El acuerdo lo tiene que aceptar la otra parte.",
   17: "Falta el archivo (hash vacío).",
+  18: "No hay una salida propuesta para confirmar.",
+  19: "La fecha de fin del contrato no es válida (tiene que ser futura, posterior a la actual y de hasta 5 años).",
+  20: "No hay una prórroga propuesta.",
 };
 
 export function mensajeDeError(e: unknown): string {

@@ -19,6 +19,9 @@ import {
   soles,
   type Acuerdo,
   type ConceptoTag,
+  type Historial,
+  type Prorroga,
+  type SalidaPropuesta,
   type EstadoTag,
   type Garantia,
   type Rubro,
@@ -239,13 +242,15 @@ async function cargar(id: bigint): Promise<void> {
   const el = $("#ver-estado");
   try {
     const g = await leer<Garantia>("obtener", { id });
-    let acuerdo: Acuerdo | undefined;
-    try {
-      acuerdo = await leer<Acuerdo>("acuerdo", { id });
-    } catch {
-      acuerdo = undefined;
-    }
-    pintar(id, g, acuerdo);
+    const opcional = <T,>(p: Promise<T>) => p.catch(() => undefined);
+    const [acuerdo, salida, prorroga, histInq, histDueno] = await Promise.all([
+      opcional(leer<Acuerdo>("acuerdo", { id })),
+      opcional(leer<SalidaPropuesta>("salida_propuesta", { id })),
+      opcional(leer<Prorroga>("prorroga", { id })),
+      opcional(leer<Historial>("historial", { cuenta: g.terminos.inquilino })),
+      opcional(leer<Historial>("historial", { cuenta: g.dueno })),
+    ]);
+    pintar(id, g, { acuerdo, salida, prorroga, histInq, histDueno });
     estado(el, "");
   } catch (e) {
     $("#detalle").innerHTML = "";
@@ -268,7 +273,28 @@ function cuentaRegresiva(ms: number): string {
   return d > 0 ? `${d} d ${h} h ${m} min` : `${h} h ${m} min ${ss} s`;
 }
 
-function pintar(id: bigint, g: Garantia, acuerdo: Acuerdo | undefined): void {
+interface Extra {
+  acuerdo?: Acuerdo;
+  salida?: SalidaPropuesta;
+  prorroga?: Prorroga;
+  histInq?: Historial;
+  histDueno?: Historial;
+}
+
+const fecha = (s: bigint) => new Date(Number(s) * 1000).toLocaleDateString("es-PE");
+
+function textoHistorial(h: Historial | undefined, rol: "inquilino" | "dueño"): string {
+  if (!h) return "sin datos";
+  if (rol === "inquilino") {
+    if (h.como_inquilino === 0) return "todavía sin garantías cerradas como inquilino";
+    return `${h.como_inquilino} garantía(s) cerrada(s) como inquilino, ${h.devueltas_completas} devuelta(s) completa(s), ${h.disputas} con disputa`;
+  }
+  if (h.como_dueno === 0) return "todavía sin garantías cerradas como dueño";
+  return `${h.como_dueno} garantía(s) cerrada(s) como dueño, reclamó en ${h.con_reclamo}, ${h.disputas} con disputa`;
+}
+
+function pintar(id: bigint, g: Garantia, x: Extra): void {
+  const { acuerdo } = x;
   const yo = cuenta();
   const t = g.terminos;
   const soyDueno = yo === g.dueno;
@@ -292,6 +318,7 @@ function pintar(id: bigint, g: Garantia, acuerdo: Acuerdo | undefined): void {
       <p><strong>${ESTADOS[tag]}</strong></p>
       ${plazo ? `<p class="reloj" id="reloj">${plazo.texto}: …</p>` : ""}
       <dl>
+        <dt>Fin del contrato</dt><dd>${fecha(t.fin_contrato)}</dd>
         <dt>Monto</dt><dd>${soles(t.monto)} (${(Number(t.monto) / Number(t.renta)).toFixed(1)} rentas de ${soles(t.renta)})</dd>
         <dt>Guardado hoy</dt><dd>${soles(g.saldo)}</dd>
         <dt>Pagado al dueño</dt><dd>${soles(g.pagado_dueno)}</dd>
@@ -304,6 +331,15 @@ function pintar(id: bigint, g: Garantia, acuerdo: Acuerdo | undefined): void {
         ${g.acta_salida ? `<dt>Acta de salida</dt><dd><code>${hex(g.acta_salida).slice(0, 16)}…</code></dd>` : ""}
       </dl>
       ${rubros ? `<p><strong>Reclamo (${soles(g.reclamado)}):</strong></p><ul>${rubros}</ul>` : ""}
+      ${x.salida ? `<p class="aviso">Salida anticipada propuesta por ${x.salida.propone === g.dueno ? "el dueño" : "el inquilino"}. Falta que la otra parte la confirme: hasta entonces no corre ninguna ventana.</p>` : ""}
+      ${x.prorroga ? `<p class="aviso">Prórroga propuesta por ${x.prorroga.propone === g.dueno ? "el dueño" : "el inquilino"} hasta el ${fecha(x.prorroga.nuevo_fin)}. Falta que la otra parte la acepte.</p>` : ""}
+      <div class="historial">
+        <p><strong>Historial verificable</strong> <span class="muted">(lo lleva el contrato, sin datos personales)</span></p>
+        <ul>
+          <li>Inquilino: ${textoHistorial(x.histInq, "inquilino")}</li>
+          <li>Dueño: ${textoHistorial(x.histDueno, "dueño")}</li>
+        </ul>
+      </div>
       ${acuerdo ? `<p class="aviso">Acuerdo propuesto por ${acuerdo.propone === g.dueno ? "el dueño" : "el inquilino"}: ${soles(acuerdo.al_dueno)} al dueño, el resto al inquilino.</p>` : ""}
       <p class="muted">Estás viendo como <strong>${rol}</strong>.</p>
       <div id="acciones"></div>
@@ -322,7 +358,7 @@ function pintar(id: bigint, g: Garantia, acuerdo: Acuerdo | undefined): void {
     reloj = window.setInterval(tick, 1000);
   }
 
-  acciones(id, g, acuerdo, { soyDueno, soyInquilino, soyArbitro });
+  acciones(id, g, x, { soyDueno, soyInquilino, soyArbitro });
 }
 
 interface Roles {
@@ -331,7 +367,8 @@ interface Roles {
   soyArbitro: boolean;
 }
 
-function acciones(id: bigint, g: Garantia, acuerdo: Acuerdo | undefined, r: Roles): void {
+function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
+  const { acuerdo } = x;
   const cont = $("#acciones");
   const st = () => $("#accion-estado");
   const t = g.terminos;
@@ -381,12 +418,48 @@ function acciones(id: bigint, g: Garantia, acuerdo: Acuerdo | undefined, r: Role
     det.append(lista);
     cont.append(det);
     const fotos = archivo("Fotos del acta de salida");
-    boton("Registrar la salida (devolución del inmueble)", async () => {
-      const actaJson = actaArchivo(lista, "acta-salida.json");
-      const hash = Buffer.from(await hashArchivos([...(fotos.files ?? []), actaJson]));
-      await escribir("registrar_salida", { id, por: yo, acta_salida: hash });
-      descargar(actaJson);
-    });
+    const antesDelFin = ahora < t.fin_contrato;
+    boton(
+      antesDelFin
+        ? "Proponer la salida anticipada (la otra parte la confirma)"
+        : "Registrar la salida (devolución del inmueble)",
+      async () => {
+        const actaJson = actaArchivo(lista, "acta-salida.json");
+        const hash = Buffer.from(await hashArchivos([...(fotos.files ?? []), actaJson]));
+        await escribir("registrar_salida", { id, por: yo, acta_salida: hash });
+        descargar(actaJson);
+      },
+    );
+    if (antesDelFin) {
+      const nota = document.createElement("p");
+      nota.className = "muted";
+      nota.textContent = `Antes del fin del contrato (${fecha(t.fin_contrato)}) la salida necesita las dos firmas: así nadie puede terminar el alquiler a espaldas del otro.`;
+      cont.append(nota);
+    }
+    if (x.salida && x.salida.propone !== yo) {
+      boton("Confirmar la salida y firmar la misma acta", () => escribir("confirmar_salida", { id, por: yo }));
+    }
+    if (x.prorroga && x.prorroga.propone !== yo) {
+      boton(`Aceptar la prórroga hasta el ${fecha(x.prorroga.nuevo_fin)}`, () =>
+        escribir("aceptar_prorroga", { id, por: yo }),
+      );
+    }
+    const pro = document.createElement("details");
+    pro.innerHTML = `<summary>Proponer una prórroga (renovación del contrato)</summary>`;
+    const nuevoFin = document.createElement("input");
+    nuevoFin.type = "date";
+    nuevoFin.setAttribute("aria-label", "Nuevo fin del contrato");
+    pro.append(nuevoFin);
+    cont.append(pro);
+    boton(
+      "Proponer prórroga",
+      async () => {
+        if (!nuevoFin.value) throw new Error("Elegí la nueva fecha de fin.");
+        const nuevo = BigInt(Math.floor(new Date(nuevoFin.value).getTime() / 1000));
+        await escribir("proponer_prorroga", { id, por: yo, nuevo_fin: nuevo });
+      },
+      "secondary",
+    );
   }
   if (tag === "EnSalida") {
     const vencida = ahora > g.salida_en + t.plazos.reclamo;

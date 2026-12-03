@@ -319,3 +319,15 @@ pre {
     grid-template-columns: 1fr;
   }
 }
+
+.historial {
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 0.5rem 0.8rem;
+  margin: 0.5rem 0;
+}
+
+.historial ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
