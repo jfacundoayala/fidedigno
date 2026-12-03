@@ -16,7 +16,7 @@ const HORIZON_URL = "https://horizon-testnet.stellar.org";
 const env = import.meta.env;
 /** Despliegue público en Testnet (ver docs/evidencia/GARANTIA-TESTNET.md). Se puede cambiar con un .env. */
 const TESTNET = {
-  garantia: "CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR",
+  garantia: "CBFP2FX7GAAOMM2HMJDNH6JIIWIGW5HXTDYEV7F7WAMCUSSZFPCPA6OE",
   canilla: "CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD",
   penSac: "CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ",
   penEmisor: "GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF",
@@ -98,7 +98,17 @@ export function cuenta(): string | undefined {
 /** Firma con la cuenta que está conectada AHORA (no la que había al crear el cliente). */
 async function firmar(xdr: string): Promise<{ signedTxXdr: string; signerAddress?: string }> {
   const k = await kit();
-  return k.signTransaction(xdr, { networkPassphrase: NETWORK, address });
+  if (!address) throw new Error("Conecta tu billetera antes de firmar.");
+  // Si la billetera dice estar en otra red, no se firma. Algunas no informan su red.
+  const red = await k.getNetwork().catch(() => undefined);
+  if (red?.networkPassphrase && red.networkPassphrase !== NETWORK) {
+    throw new Error("Tu billetera está en otra red. Cámbiala a Testnet y vuelve a intentar.");
+  }
+  const firmada = await k.signTransaction(xdr, { networkPassphrase: NETWORK, address });
+  if (firmada.signerAddress && firmada.signerAddress !== address) {
+    throw new Error("La billetera firmó con otra cuenta. Elige la cuenta conectada y vuelve a intentar.");
+  }
+  return firmada;
 }
 
 // ---------- Contrato de garantía ----------

@@ -10,10 +10,10 @@
 ![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet-0b6b4c)
 ![Soroban](https://img.shields.io/badge/Soroban-SDK%2030-1f2937)
 ![Pruebas](https://img.shields.io/badge/pruebas-32-0b6b4c)
-[![Build verificado](https://img.shields.io/badge/build-verificado%20SEP--55-0b6b4c)](https://lab.stellar.org/r/testnet/contract/CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR)
+[![Build verificado](https://img.shields.io/badge/build-verificado%20SEP--55-0b6b4c)](https://lab.stellar.org/r/testnet/contract/CBFP2FX7GAAOMM2HMJDNH6JIIWIGW5HXTDYEV7F7WAMCUSSZFPCPA6OE)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-6b7280)](LICENSE)
 
-[Abrir la app](https://fidedigno-codember.vercel.app) · [Conocer el proyecto](docs/PROYECTO.md) · [Ver el contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR) · [Evidencia paso a paso](docs/evidencia/GARANTIA-TESTNET.md)
+[Abrir la app](https://fidedigno-codember.vercel.app) · [Conocer el proyecto](docs/PROYECTO.md) · [Ver el contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CBFP2FX7GAAOMM2HMJDNH6JIIWIGW5HXTDYEV7F7WAMCUSSZFPCPA6OE) · [Evidencia paso a paso](docs/evidencia/GARANTIA-TESTNET.md)
 
 *Stellar Codember Perú 2026 · PEN de prueba en Testnet*
 
@@ -120,8 +120,11 @@ stateDiagram-v2
 | Respuesta | Inquilino | Acepta o disputa. Si propone un acuerdo dentro del plazo, cuenta como disputa. Si calla, el reclamo queda firme |
 | Acuerdo | Ambas partes | Una propone el reparto con el hash del acta de conciliación y la otra acepta **los mismos valores** |
 | Laudo | Árbitro | Decide entre cero y lo reclamado. Si no lo hace a tiempo, todo vuelve al inquilino |
+| Retiro | La parte con saldo pendiente | Si un pago del cierre no pudo llegar, ese monto espera a su dueño y sale con `retirar` |
 
-Cada estado tiene una salida por defecto, así que **nadie puede trabar los fondos quedándose callado**. Cualquiera puede llamar a `extender` para renovar el almacenamiento de una garantía larga.
+Cada estado tiene una salida por defecto, así que **nadie puede trabar los fondos quedándose callado**. Para que la garantía "vuelva sola" alguien tiene que enviar una transacción, y puede ser cualquier cuenta. En la web basta un clic del inquilino y la comisión de red cuesta una fracción de centavo. En producción, un vigía automático la enviaría apenas vence el plazo.
+
+El documento del laudo o del acta de conciliación queda fuera de la cadena. Su huella SHA-256 sí queda guardada en la garantía (`hash_cierre`) y en el evento `Cerrada`, así cualquiera puede comprobar que el archivo que le muestran es el que cerró el caso. Cualquiera puede llamar a `extender` para renovar el almacenamiento de una garantía larga.
 
 ### De dónde salen las reglas
 
@@ -157,7 +160,7 @@ No las inventamos. Cada una tiene un antecedente y el detalle está en [docs/INV
 
 "No documentado" significa que no lo encontramos en su documentación pública al 3/12/2026.
 
-Quienes **reemplazan la garantía** (Finaer y Hoggax en Argentina, SURA y AVLA en Colombia y Chile, Obligo en EE. UU.) protegen al propietario cobrándole al inquilino. La defensa del consumidor estadounidense critica a Obligo y a productos parecidos porque esquivan protecciones del inquilino. **Fidedigno custodia el depósito con reglas para las dos partes.**
+Quienes **reemplazan la garantía** (Finaer y Hoggax en Argentina, SURA y AVLA en Colombia y Chile, Obligo en EE. UU. y Mica en México) protegen al propietario a cambio de una póliza o una cuota. Mica incluso recibió fondos del SCF de Stellar y cobra entre 20% y 50% de una renta al año por cubrir rentas caídas y desalojos por arbitraje, siempre del lado del propietario. La defensa del consumidor estadounidense critica a Obligo y a productos parecidos porque esquivan protecciones del inquilino. **Fidedigno custodia el depósito con reglas para las dos partes.**
 
 ## 5. Stellar en cada capa
 
@@ -196,8 +199,8 @@ flowchart LR
 
 | Pieza | Responsabilidad |
 |---|---|
-| `contracts/garantia/src/lib.rs` | Máquina de estados, plazos, firmas, transferencias, historial y 23 errores con nombre que la web traduce |
-| `contracts/garantia/src/test.rs` | 31 pruebas que recorren cada estado, cada error y los intentos de abuso |
+| `contracts/garantia/src/lib.rs` | Máquina de estados, plazos, firmas, transferencias, historial y 24 errores con nombre que la web traduce |
+| `contracts/garantia/src/test.rs` | 39 pruebas que recorren cada estado, cada error, los intentos de abuso y las invariantes de saldo |
 | `contracts/pen-prueba` | Canilla de PEN de prueba con una prueba propia |
 | `garantia-web/src/chain.ts` | Billeteras, lectura y escritura del contrato, PEN y hashes |
 | `garantia-web/src/main.ts` | Pantallas, cuenta regresiva, historial y cláusula arbitral |
@@ -234,10 +237,10 @@ Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
 
 | Qué | Resultado |
 |---|---|
-| Pruebas automáticas | 32 en verde (31 del contrato y una de la canilla) |
+| Pruebas automáticas | 40 en verde (39 del contrato y una de la canilla) |
 | CI en GitHub Actions | `cargo test` más tipos y build de la web en cada push |
 | Testnet | Tres casos completos con 21 transacciones, todas exitosas y enlazadas en la evidencia |
-| Código desplegado | **Build verificado (SEP-55).** GitHub Actions compila el contrato, publica el [release v0.1.0](https://github.com/jfacundoayala/fidedigno/releases/tag/v0.1.0) y firma una atestación de origen. El wasm desplegado (`4c5613eb…e374`) es ese mismo archivo y [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR) lo marca como "Verified Build". Compilado en local con `scripts/contratos.sh` da idéntico hash |
+| Código desplegado | **Build verificado (SEP-55).** GitHub Actions compila el contrato, publica el [release v0.2.0](https://github.com/jfacundoayala/fidedigno/releases/tag/v0.2.0) y firma una atestación de origen. El wasm desplegado (`1421031f…9175`) es ese mismo archivo y [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CBFP2FX7GAAOMM2HMJDNH6JIIWIGW5HXTDYEV7F7WAMCUSSZFPCPA6OE) lo marca como "Verified Build". Compilado en local con `scripts/contratos.sh` da idéntico hash |
 | Lighthouse en celular | Rendimiento 93, accesibilidad 100, buenas prácticas 100, SEO 100 |
 | Revisiones | Revisión interna del contrato y de la web, más análisis con Devin, Stellar Raven y Lighthouse. Lo encontrado se corrigió o figura en las limitaciones. No reemplaza una auditoría externa |
 
@@ -245,7 +248,7 @@ Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
 
 | Qué | ID |
 |---|---|
-| **Contrato de la garantía** | [`CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR`](https://stellar.expert/explorer/testnet/contract/CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR) |
+| **Contrato de la garantía** | [`CBFP2FX7GAAOMM2HMJDNH6JIIWIGW5HXTDYEV7F7WAMCUSSZFPCPA6OE`](https://stellar.expert/explorer/testnet/contract/CBFP2FX7GAAOMM2HMJDNH6JIIWIGW5HXTDYEV7F7WAMCUSSZFPCPA6OE) |
 | SAC del PEN de prueba | [`CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ`](https://stellar.expert/explorer/testnet/contract/CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ) |
 | Canilla de PEN de prueba | [`CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD`](https://stellar.expert/explorer/testnet/contract/CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD) |
 | Emisor del PEN de prueba | [`GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF`](https://stellar.expert/explorer/testnet/account/GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF) |
@@ -265,7 +268,7 @@ Al final, `historial` refleja las tres garantías en las cuentas del inquilino y
 Solo hacen falta Docker y Bash, sin instalar Rust ni el CLI de Stellar.
 
 ```bash
-bash scripts/contratos.sh test                                # 32 pruebas
+bash scripts/contratos.sh test                                # 40 pruebas
 bash scripts/contratos.sh build                               # compila los .wasm en wasm/
 bash scripts/contratos.sh script scripts/garantia-testnet.sh  # despliega y recorre los tres casos
 ```
@@ -288,7 +291,7 @@ Por defecto usa el despliegue público de Testnet. Para apuntar a otro, crea `ga
 
 | Carpeta | Contenido |
 |---|---|
-| `contracts/garantia` | El contrato y sus 31 pruebas |
+| `contracts/garantia` | El contrato y sus 39 pruebas |
 | `contracts/pen-prueba` | Canilla de PEN de prueba, solo para Testnet |
 | `garantia-web` | La aplicación web |
 | `scripts/` | Docker, despliegue y casos de punta a punta |
@@ -306,7 +309,8 @@ Las decimos de frente.
 | Renta declarada | El tope de tres rentas depende de que la renta informada sea la real. El inquilino la ve antes de depositar |
 | Antes del fin | Si el propietario no confirma la salida, el dinero espera hasta la fecha de fin. Desde ahí basta una firma |
 | Propuestas | No vencen ni se retiran. Una nueva reemplaza a la anterior y la otra parte solo acepta lo que vio |
-| Dos pagos juntos | Al cerrar, el contrato paga a ambas partes en una transacción. Si una cuenta no puede recibir (por ejemplo, sin línea de confianza), el cierre falla hasta que se corrija |
+| Pagos que no llegan | Si una cuenta no puede recibir al cierre (por ejemplo, sin línea de confianza), su parte queda guardada a su nombre y la cobra cuando quiera con `retirar`. El cierre nunca se traba |
+| Plazos mínimos | Cada despliegue fija un piso en el constructor. En Testnet es de dos minutos para la demo. En mainnet sería de 72 horas, y la web propone 5, 7 y 30 días |
 | Emisor del token | Si congela cuentas o usa clawback, el contrato no puede evitarlo. Por eso importa quién emite el sol tokenizado |
 | Historial | Es por cuenta y sirve si el inquilino usa siempre la misma. Nada impide abrir otra |
 | Relojes | La cuenta regresiva usa la hora del dispositivo, pero manda la del ledger. Los plazos son corridos, no hábiles |

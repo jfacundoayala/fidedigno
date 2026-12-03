@@ -162,7 +162,7 @@ stateDiagram-v2
     EnDisputa --> Cerrada : laudo, acuerdo o plazo vencido
 ```
 
-Cada estado tiene una salida por defecto. Nadie puede trabar el dinero quedándose callado.
+Cada estado tiene una salida por defecto. Nadie puede trabar el dinero quedándose callado. Cualquier cuenta puede enviar la transacción que ejecuta esa salida, incluso el inquilino con un clic desde la web, y la comisión de red cuesta una fracción de centavo.
 
 ### Decisiones de ingeniería
 
@@ -172,13 +172,16 @@ Cada estado tiene una salida por defecto. Nadie puede trabar el dinero quedándo
 - **Token fijo.** El contrato acepta un único token, definido al desplegarlo.
 - **Estado antes que transferencia.** El cierre actualiza el estado y el historial antes de mover dinero.
 - **Almacenamiento duradero.** Cualquiera puede renovar el almacenamiento de una garantía de largo plazo.
+- **Plazo mínimo por despliegue.** El constructor fija un piso para cada ventana. En Testnet son dos minutos para la demo y en mainnet serían 72 horas, así nadie arma una garantía con un plazo de respuesta imposible.
+- **Huella del cierre.** El laudo o el acta de conciliación quedan fuera de la cadena, pero su SHA-256 queda en la garantía y en el evento `Cerrada`.
+- **Cobro sin bloqueos.** Si un pago del cierre no puede llegar, ese monto queda a nombre de su dueño y sale con `retirar`. Una cuenta con problemas no frena a la otra.
 - **Build reproducible y verificable.** El contrato se compila en GitHub Actions con una atestación de origen, y el wasm desplegado coincide con ese build.
 
 ### Calidad
 
 | Qué | Resultado |
 |---|---|
-| Pruebas automáticas | 32 en verde, incluidos los intentos de abuso |
+| Pruebas automáticas | 40 en verde, incluidos los intentos de abuso y las invariantes de saldo |
 | Integración continua | Pruebas del contrato y build de la web en cada cambio |
 | Testnet | Tres casos completos (laudo, devolución automática y acuerdo) con cada transacción enlazada |
 | Build verificado | Stellar Lab confirma que el wasm desplegado coincide con la compilación atestada por GitHub Actions (SEP-55) |
