@@ -6,7 +6,12 @@ secret*
 .stellar/
 target/
 node_modules/
+.claude/
 dist/
 coverage/
 test_snapshots/
 wasm/
+
+# Archivos locales de la extensión con datos de sesión o pruebas
+extension/_auth.json
+extension/_probe.mjs
