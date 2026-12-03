@@ -3,7 +3,7 @@
 
 import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
 import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
-import { KitEventType, Networks as KitNetworks } from "@creit.tech/stellar-wallets-kit/types";
+import { KitEventType, Networks as KitNetworks, SwkAppLightTheme } from "@creit.tech/stellar-wallets-kit/types";
 import {
   Asset,
   BASE_FEE,
@@ -40,7 +40,18 @@ let address: string | undefined;
 const listeners: ((a: string | undefined) => void)[] = [];
 
 export function iniciarBilleteras(contenedor: HTMLElement): void {
-  StellarWalletsKit.init({ modules: defaultModules(), network: KitNetworks.TESTNET });
+  StellarWalletsKit.init({
+    modules: defaultModules(),
+    network: KitNetworks.TESTNET,
+    // Mismo verde y tipografía que el resto de la web.
+    theme: {
+      ...SwkAppLightTheme,
+      primary: "#0b6b4c",
+      "primary-foreground": "#ffffff",
+      "border-radius": "10px",
+      "font-family": '"Inter", system-ui, sans-serif',
+    },
+  });
   StellarWalletsKit.on(KitEventType.STATE_UPDATED, (ev) => {
     address = ev.payload.address;
     listeners.forEach((l) => l(address));

@@ -1,6 +1,6 @@
 # Fidedigno: tu garantía de alquiler, en soles, vuelve sola
 
-**Stellar Codember Perú 2026.** La garantía del alquiler queda en un contrato de Stellar **que no controla nadie**: ni el dueño, ni el inquilino, ni nosotros.
+**Stellar Codember Perú 2026.** La garantía del alquiler queda en un contrato de Stellar con reglas fijas. **Nadie puede sacar la plata fuera de esas reglas**: ni el dueño, ni el inquilino, ni nosotros (el contrato no tiene administrador ni se puede modificar).
 
 - **Si el dueño no reclama a tiempo, la garantía vuelve sola** al inquilino. Cualquiera puede ejecutar la devolución.
 - **Si reclama, solo puede descontar renta impaga, servicios, daños o limpieza, con una prueba en cada rubro, y nunca el desgaste normal.** Lo que no reclama vuelve en el acto.
@@ -13,7 +13,7 @@
 
 | | |
 |---|---|
-| **App** | (se publica en Vercel) |
+| **App** | https://fidedigno-rho.vercel.app |
 | **Contrato en Testnet** | [`CBCM35I5KHBO5QJNWQVAHCULVOCO6XIAGV4LVIC2A3MTNY7KBS2OF2K5`](https://stellar.expert/explorer/testnet/contract/CBCM35I5KHBO5QJNWQVAHCULVOCO6XIAGV4LVIC2A3MTNY7KBS2OF2K5) |
 | **Evidencia paso a paso** | [docs/evidencia/GARANTIA-TESTNET.md](docs/evidencia/GARANTIA-TESTNET.md) |
 | **Video** | (se agrega al entregar) |

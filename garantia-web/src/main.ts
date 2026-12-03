@@ -140,7 +140,7 @@ iniciarBilleteras($("#billetera"));
 async function mostrarCuenta(a: string | undefined): Promise<void> {
   const el = $("#cuenta");
   if (!a) {
-    estado(el, "Conectá tu billetera (Varial/Freighter, xBull, Albedo, LOBSTR, etc.).");
+    estado(el, "Todavía no conectaste una billetera.");
     return;
   }
   try {

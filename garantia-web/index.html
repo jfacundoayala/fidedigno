@@ -4,47 +4,78 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Fidedigno · Tu garantía de alquiler vuelve sola</title>
+    <meta name="description" content="La garantía de alquiler en soles, protegida por un contrato de Stellar: vuelve sola si nadie reclama, y solo se descuenta con prueba." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header class="top">
-      <div>
-        <h1>Fidedigno</h1>
-        <p class="lead">Tu garantía de alquiler, en soles, vuelve sola · Stellar Testnet</p>
+    <header class="nav">
+      <div class="nav-in">
+        <a class="marca" href="#">
+          <span class="logo" aria-hidden="true">F</span>
+          <span>Fidedigno</span>
+          <span class="red">Testnet</span>
+        </a>
+        <div id="billetera"></div>
       </div>
-      <div id="billetera"></div>
     </header>
 
-    <main>
-      <section class="intro">
-        <p>
-          La garantía queda en un contrato de Stellar que <strong>no controla nadie</strong>.
-          Si el dueño no reclama a tiempo, vuelve sola al inquilino. Si reclama, solo puede
-          descontar <strong>renta impaga, servicios, daños o limpieza, con prueba</strong>, y nunca
-          el desgaste normal. Si no hay
-          acuerdo, decide un árbitro de Arbitra Perú (MINJUS), o se ejecuta lo que firmen
-          las dos partes en una conciliación.
+    <section class="hero">
+      <div class="hero-in">
+        <p class="eyebrow">Garantía de alquiler en soles · sobre Stellar</p>
+        <h1>Tu garantía de alquiler <em>vuelve sola.</em></h1>
+        <p class="hero-lead">
+          La plata queda en un contrato de Stellar con reglas fijas. <strong>Nadie puede sacarla fuera de esas
+          reglas:</strong> ni el dueño, ni el inquilino, ni nosotros.
         </p>
-        <p id="cuenta" class="status"></p>
+        <div class="pasos">
+          <article>
+            <span class="num">1</span>
+            <h3>Si nadie reclama, vuelve sola</h3>
+            <p>Vencida la ventana de reclamo, cualquiera puede ejecutar la devolución del 100% al inquilino.</p>
+          </article>
+          <article>
+            <span class="num">2</span>
+            <h3>Descuentos solo con prueba</h3>
+            <p>Renta impaga, servicios, daños o limpieza, con prueba en cada rubro. Nunca el desgaste normal.</p>
+          </article>
+          <article>
+            <span class="num">3</span>
+            <h3>Nadie decide solo</h3>
+            <p>La salida anticipada y la prórroga necesitan las dos firmas. Si hay disputa: conciliación o árbitro de Arbitra Perú.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <main>
+      <section class="card preparar">
+        <div>
+          <h2>Prepará tu billetera</h2>
+          <p class="muted">Conectá tu billetera de Stellar en Testnet (Freighter, xBull, Albedo, LOBSTR…) y pedí soles de prueba.</p>
+          <p id="cuenta" class="status"></p>
+        </div>
         <div class="row">
-          <button id="btn-trust" type="button" class="secondary">1. Agregar PEN a mi billetera</button>
-          <button id="btn-canilla" type="button" class="secondary">2. Pedir 10.000 PEN de prueba</button>
+          <button id="btn-trust" type="button" class="secondary">1 · Agregar PEN</button>
+          <button id="btn-canilla" type="button" class="secondary">2 · Pedir 10.000 PEN de prueba</button>
         </div>
         <p id="pen-estado" class="status" role="status"></p>
       </section>
 
       <nav class="tabs" role="tablist">
-        <button type="button" data-tab="crear" class="activo">Soy dueño: crear garantía</button>
+        <button type="button" data-tab="crear" class="activo">Crear garantía</button>
         <button type="button" data-tab="ver">Ver una garantía</button>
         <button type="button" data-tab="clausula">Cláusula arbitral</button>
       </nav>
 
-      <section id="tab-crear">
+      <section id="tab-crear" class="card">
         <h2>Crear una garantía</h2>
-        <p class="muted">Firma el dueño. El inquilino después confirma el acta y deposita.</p>
+        <p class="muted">Firma el dueño. Después el inquilino confirma la misma acta y deposita.</p>
         <form id="form-crear">
-          <label>Cuenta del inquilino <input name="inquilino" required placeholder="G..." /></label>
-          <label>Cuenta del árbitro <input name="arbitro" required placeholder="G..." />
+          <label>Cuenta del inquilino <input name="inquilino" required placeholder="G…" /></label>
+          <label>Cuenta del árbitro <input name="arbitro" required placeholder="G…" />
             <small>El árbitro único que eligen juntos (por ejemplo, designado por Arbitra Perú).</small>
           </label>
           <div class="grid2">
@@ -57,26 +88,29 @@
               </select>
             </label>
           </div>
-          <label>Fin del contrato de alquiler <input name="fin" type="date" required /></label>
-          <label>Plazos
-            <select name="plazos">
-              <option value="demo" selected>Demo: 3 minutos cada uno</option>
-              <option value="real">Reales: 5 días para reclamar (≈3 días hábiles), 7 para responder, 30 para el árbitro</option>
-            </select>
-          </label>
+          <div class="grid2">
+            <label>Fin del contrato de alquiler <input name="fin" type="date" required /></label>
+            <label>Plazos
+              <select name="plazos">
+                <option value="demo" selected>Demo: 3 minutos cada uno</option>
+                <option value="real">Reales: 5 días para reclamar, 7 para responder, 30 para el árbitro</option>
+              </select>
+            </label>
+          </div>
           <label class="file">Contrato de alquiler (PDF) <input name="contrato" type="file" required /></label>
           <div id="checklist-entrada"></div>
           <label class="file">Fotos del acta de entrada (una o más por ambiente) <input name="acta" type="file" multiple required />
             <small>Los archivos no salen de tu dispositivo: solo se guarda su huella (hash), junto con la del checklist.
               Al crear se baja <code>acta-entrada.json</code>: pasáselo al inquilino con las fotos para que firme la misma acta.</small>
           </label>
-          <button type="submit">Firmar acta y crear garantía</button>
+          <button type="submit" class="grande">Firmar el acta y crear la garantía</button>
         </form>
         <p id="crear-estado" class="status" role="status"></p>
       </section>
 
-      <section id="tab-ver" hidden>
+      <section id="tab-ver" class="card" hidden>
         <h2>Ver una garantía</h2>
+        <p class="muted">Probá con la N.º 1 (reclamo, disputa y laudo) o la N.º 2 (volvió sola).</p>
         <form id="form-buscar" class="row">
           <input name="id" required inputmode="numeric" placeholder="Número de garantía" />
           <button type="submit">Buscar</button>
@@ -85,7 +119,7 @@
         <p id="ver-estado" class="status" role="status"></p>
       </section>
 
-      <section id="tab-clausula" hidden>
+      <section id="tab-clausula" class="card" hidden>
         <h2>Cláusula arbitral (modelo)</h2>
         <p class="muted">
           Para que Arbitra Perú (Centro de Arbitraje Popular del MINJUS) pueda resolver,
@@ -98,8 +132,11 @@
     </main>
 
     <footer>
-      Prototipo para Stellar Codember Perú 2026. Testnet: el PEN es de prueba. En mainnet se usaría
-      el PEN de un ancla de soles (por ejemplo, Anclap, con depósito y retiro bancario por SEP-24).
+      <p>
+        Prototipo para Stellar Codember Perú 2026. En Testnet el PEN es de prueba; en mainnet se usaría
+        el PEN de un ancla de soles con depósito y retiro bancario (SEP-24).
+      </p>
+      <p><a href="https://github.com/jfacundoayala/fidedigno">Código en GitHub</a> · Sin auditoría: no usar con fondos reales.</p>
     </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
