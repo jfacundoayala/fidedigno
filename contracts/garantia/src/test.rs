@@ -48,7 +48,7 @@ fn setup<'a>() -> T<'a> {
     StellarAssetClient::new(&env, &sac.address()).mint(&inquilino, &(MONTO * 2));
     let pen = TokenClient::new(&env, &sac.address());
 
-    let id = env.register(GarantiaContract, ());
+    let id = env.register(GarantiaContract, (sac.address(),));
     let c = GarantiaContractClient::new(&env, &id);
     T {
         env,
@@ -79,7 +79,7 @@ const FIN: u64 = INICIO + 365 * 24 * HORA;
 /// Crea y deposita. Devuelve el id.
 fn activa(t: &T) -> u64 {
     let id = t.c.crear(&t.dueno, &terminos(t, MONTO));
-    t.c.depositar(&id, &h(&t.env, 2));
+    t.c.depositar(&id, &terminos(t, MONTO));
     id
 }
 
@@ -87,7 +87,7 @@ fn activa(t: &T) -> u64 {
 fn en_salida(t: &T) -> u64 {
     let id = activa(t);
     t.c.registrar_salida(&id, &t.inquilino, &h(&t.env, 3));
-    t.c.confirmar_salida(&id, &t.dueno);
+    t.c.confirmar_salida(&id, &t.dueno, &h(&t.env, 3));
     id
 }
 
@@ -117,7 +117,7 @@ fn crear_y_depositar() {
     assert_eq!(t.c.total(), 1);
     assert_eq!(t.c.obtener(&id).estado, Estado::Creada);
 
-    t.c.depositar(&id, &h(&t.env, 2));
+    t.c.depositar(&id, &terminos(&t, MONTO));
     let g = t.c.obtener(&id);
     assert_eq!(g.estado, Estado::Activa);
     assert_eq!(g.saldo, MONTO);
@@ -159,10 +159,39 @@ fn rechaza_terminos_invalidos() {
 fn el_acta_de_entrada_tiene_que_coincidir() {
     let t = setup();
     let id = t.c.crear(&t.dueno, &terminos(&t, MONTO));
-    assert_eq!(
-        t.c.try_depositar(&id, &h(&t.env, 7)),
-        Err(Ok(Error::ActaDistinta))
-    );
+    let mut otra = terminos(&t, MONTO);
+    otra.acta_entrada = h(&t.env, 7);
+    assert_eq!(t.c.try_depositar(&id, &otra), Err(Ok(Error::ActaDistinta)));
+}
+
+#[test]
+fn el_inquilino_firma_los_terminos_completos() {
+    let t = setup();
+    let id = t.c.crear(&t.dueno, &terminos(&t, MONTO));
+    // Si lo que firma el inquilino difiere en algo (por ejemplo, plazos
+    // más cortos que los que vio), el depósito falla.
+    let mut otros = terminos(&t, MONTO);
+    otros.plazos.respuesta = 60;
+    assert_eq!(t.c.try_depositar(&id, &otros), Err(Ok(Error::TerminosDistintos)));
+    t.c.depositar(&id, &terminos(&t, MONTO));
+    assert_eq!(t.c.obtener(&id).estado, Estado::Activa);
+}
+
+#[test]
+fn solo_se_acepta_el_token_del_despliegue() {
+    let t = setup();
+    let mut malo = terminos(&t, MONTO);
+    malo.token = Address::generate(&t.env);
+    assert_eq!(t.c.try_crear(&t.dueno, &malo), Err(Ok(Error::TokenNoPermitido)));
+    assert_eq!(t.c.token(), t.pen.address);
+}
+
+#[test]
+fn cualquiera_puede_extender_el_almacenamiento() {
+    let t = setup();
+    let id = activa(&t);
+    t.c.extender(&id);
+    assert_eq!(t.c.try_extender(&99), Err(Ok(Error::NoExiste)));
 }
 
 #[test]
@@ -172,7 +201,7 @@ fn cancelar_antes_del_deposito() {
     t.c.cancelar(&id);
     assert_eq!(t.c.obtener(&id).estado, Estado::Cancelada);
     assert_eq!(
-        t.c.try_depositar(&id, &h(&t.env, 2)),
+        t.c.try_depositar(&id, &terminos(&t, MONTO)),
         Err(Ok(Error::EstadoInvalido))
     );
 }
@@ -354,10 +383,10 @@ fn acuerdo_de_conciliacion() {
 
     t.c.proponer_acuerdo(&id, &t.inquilino, &(250 * SOL), &h(&t.env, 6));
     assert_eq!(
-        t.c.try_aceptar_acuerdo(&id, &t.inquilino),
+        t.c.try_aceptar_acuerdo(&id, &t.inquilino, &(250 * SOL), &h(&t.env, 6)),
         Err(Ok(Error::MismaParte))
     );
-    t.c.aceptar_acuerdo(&id, &t.dueno);
+    t.c.aceptar_acuerdo(&id, &t.dueno, &(250 * SOL), &h(&t.env, 6));
     let g = t.c.obtener(&id);
     assert_eq!(g.estado, Estado::Cerrada);
     assert_eq!(t.pen.balance(&t.dueno), 250 * SOL);
@@ -379,7 +408,7 @@ fn acuerdo_no_puede_superar_el_saldo_ni_venir_de_un_tercero() {
         Err(Ok(Error::NoEsParte))
     );
     assert_eq!(
-        t.c.try_aceptar_acuerdo(&id, &t.dueno),
+        t.c.try_aceptar_acuerdo(&id, &t.dueno, &SOL, &h(&t.env, 6)),
         Err(Ok(Error::SinAcuerdo))
     );
 }
@@ -450,7 +479,7 @@ fn el_dueno_no_puede_terminar_el_alquiler_solo() {
         Err(Ok(Error::EstadoInvalido))
     );
     assert_eq!(
-        t.c.try_confirmar_salida(&id, &t.dueno),
+        t.c.try_confirmar_salida(&id, &t.dueno, &h(&t.env, 3)),
         Err(Ok(Error::MismaParte))
     );
     assert_eq!(t.pen.balance(&t.c.address), MONTO);
@@ -467,7 +496,7 @@ fn el_inquilino_tampoco_puede_irse_solo_antes_del_fin() {
         t.c.try_devolver_sin_reclamo(&id),
         Err(Ok(Error::EstadoInvalido))
     );
-    t.c.confirmar_salida(&id, &t.dueno);
+    t.c.confirmar_salida(&id, &t.dueno, &h(&t.env, 3));
     let g = t.c.obtener(&id);
     assert_eq!(g.estado, Estado::EnSalida);
     assert_eq!(g.acta_salida, Some(h(&t.env, 3)));
@@ -482,7 +511,7 @@ fn desde_el_fin_del_contrato_alcanza_una_firma() {
     let t = setup();
     let id = activa(&t);
     assert_eq!(
-        t.c.try_confirmar_salida(&id, &t.dueno),
+        t.c.try_confirmar_salida(&id, &t.dueno, &h(&t.env, 3)),
         Err(Ok(Error::SinSalidaPropuesta))
     );
     t.env.ledger().with_mut(|l| l.timestamp = FIN);
@@ -499,13 +528,16 @@ fn la_prorroga_necesita_las_dos_firmas() {
         t.c.try_proponer_prorroga(&id, &t.dueno, &FIN),
         Err(Ok(Error::FinInvalido))
     );
-    assert_eq!(t.c.try_aceptar_prorroga(&id, &t.inquilino), Err(Ok(Error::SinProrroga)));
+    assert_eq!(
+        t.c.try_aceptar_prorroga(&id, &t.inquilino, &nuevo),
+        Err(Ok(Error::SinProrroga))
+    );
     t.c.proponer_prorroga(&id, &t.dueno, &nuevo);
     assert_eq!(
-        t.c.try_aceptar_prorroga(&id, &t.dueno),
+        t.c.try_aceptar_prorroga(&id, &t.dueno, &nuevo),
         Err(Ok(Error::MismaParte))
     );
-    t.c.aceptar_prorroga(&id, &t.inquilino);
+    t.c.aceptar_prorroga(&id, &t.inquilino, &nuevo);
     assert_eq!(t.c.obtener(&id).terminos.fin_contrato, nuevo);
     // Pasado el fin original, el dueño solo ya no alcanza: el contrato sigue.
     t.env.ledger().with_mut(|l| l.timestamp = FIN + 1);
@@ -534,4 +566,55 @@ fn el_historial_registra_cada_cierre() {
     assert_eq!(hd.con_reclamo, 1);
     assert_eq!(hd.disputas, 1);
     assert_eq!(t.c.historial(&t.arbitro), Historial::default());
+}
+
+#[test]
+fn quien_propone_no_puede_cambiar_lo_que_el_otro_acepta() {
+    let t = setup();
+    StellarAssetClient::new(&t.env, &t.pen.address).mint(&t.inquilino, &MONTO);
+    // Acuerdo: el dueño propone S/ 100 y, antes de que el inquilino acepte,
+    // lo cambia por todo el saldo. La aceptación de S/ 100 falla.
+    let id = en_salida(&t);
+    t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, 1_000 * SOL)]);
+    t.c.disputar(&id);
+    t.c.proponer_acuerdo(&id, &t.dueno, &(100 * SOL), &h(&t.env, 6));
+    t.c.proponer_acuerdo(&id, &t.dueno, &(1_000 * SOL), &h(&t.env, 6));
+    assert_eq!(
+        t.c.try_aceptar_acuerdo(&id, &t.inquilino, &(100 * SOL), &h(&t.env, 6)),
+        Err(Ok(Error::PropuestaDistinta))
+    );
+    assert_eq!(t.c.obtener(&id).estado, Estado::EnDisputa);
+
+    // Salida: la confirmación tiene que firmar la misma acta.
+    let id2 = activa(&t);
+    t.c.registrar_salida(&id2, &t.inquilino, &h(&t.env, 3));
+    assert_eq!(
+        t.c.try_confirmar_salida(&id2, &t.dueno, &h(&t.env, 4)),
+        Err(Ok(Error::PropuestaDistinta))
+    );
+
+    // Prórroga: la aceptación tiene que traer la misma fecha.
+    let id3 = activa(&t);
+    let nuevo = FIN + 365 * 24 * HORA;
+    t.c.proponer_prorroga(&id3, &t.dueno, &nuevo);
+    assert_eq!(
+        t.c.try_aceptar_prorroga(&id3, &t.inquilino, &(nuevo + 1)),
+        Err(Ok(Error::PropuestaDistinta))
+    );
+}
+
+#[test]
+fn proponer_un_acuerdo_cuenta_como_disputa() {
+    let t = setup();
+    let id = en_salida(&t);
+    t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, 1_000 * SOL)]);
+    // El inquilino negocia en vez de disputar: igual queda en disputa y el
+    // reclamo no queda firme al vencer su plazo de respuesta.
+    t.c.proponer_acuerdo(&id, &t.inquilino, &(200 * SOL), &h(&t.env, 6));
+    assert_eq!(t.c.obtener(&id).estado, Estado::EnDisputa);
+    avanzar(&t, 8 * 24 * HORA);
+    assert_eq!(
+        t.c.try_ejecutar_reclamo_firme(&id),
+        Err(Ok(Error::EstadoInvalido))
+    );
 }

@@ -52,6 +52,8 @@ enum DataKey {
     SalidaPropuesta(u64),
     Prorroga(u64),
     Historial(Address),
+    /// El único token que acepta este despliegue (el PEN).
+    Token,
 }
 
 #[contracttype]
@@ -207,6 +209,12 @@ pub enum Error {
     SinSalidaPropuesta = 18,
     FinInvalido = 19,
     SinProrroga = 20,
+    /// Lo que se acepta no coincide con lo propuesto (monto, acta o fecha).
+    PropuestaDistinta = 21,
+    /// El inquilino firmó términos distintos de los guardados.
+    TerminosDistintos = 22,
+    /// El token no es el que acepta este despliegue.
+    TokenNoPermitido = 23,
 }
 
 #[contractevent]
@@ -305,6 +313,18 @@ pub struct GarantiaContract;
 
 #[contractimpl]
 impl GarantiaContract {
+    /// Al desplegar se fija el único token que se acepta (el PEN). Así nadie
+    /// puede armar garantías con un token propio sin valor para inflar su
+    /// historial.
+    pub fn __constructor(env: Env, token: Address) {
+        env.storage().instance().set(&DataKey::Token, &token);
+    }
+
+    /// El token que acepta este despliegue.
+    pub fn token(env: Env) -> Address {
+        env.storage().instance().get(&DataKey::Token).unwrap()
+    }
+
     /// El dueño crea la garantía y firma el acta de entrada. Devuelve el id.
     pub fn crear(env: Env, dueno: Address, terminos: Terminos) -> Result<u64, Error> {
         dueno.require_auth();
@@ -357,13 +377,17 @@ impl GarantiaContract {
         Ok(())
     }
 
-    /// El inquilino confirma el acta de entrada y deposita el monto.
-    pub fn depositar(env: Env, id: u64, acta_entrada: BytesN<32>) -> Result<(), Error> {
+    /// El inquilino firma los mismos términos (con la misma acta de entrada)
+    /// y deposita el monto. Si el dueño cambió algo, el depósito falla.
+    pub fn depositar(env: Env, id: u64, terminos: Terminos) -> Result<(), Error> {
         let mut g = cargar(&env, id)?;
         g.terminos.inquilino.require_auth();
         exigir(&g, Estado::Creada)?;
-        if acta_entrada != g.terminos.acta_entrada {
+        if terminos.acta_entrada != g.terminos.acta_entrada {
             return Err(Error::ActaDistinta);
+        }
+        if terminos != g.terminos {
+            return Err(Error::TerminosDistintos);
         }
 
         token::Client::new(&env, &g.terminos.token).transfer(
@@ -417,8 +441,14 @@ impl GarantiaContract {
         Ok(())
     }
 
-    /// La otra parte confirma la salida anticipada (y firma la misma acta).
-    pub fn confirmar_salida(env: Env, id: u64, por: Address) -> Result<(), Error> {
+    /// La otra parte confirma la salida anticipada firmando la misma acta.
+    /// Si quien propuso cambió el acta, la confirmación falla.
+    pub fn confirmar_salida(
+        env: Env,
+        id: u64,
+        por: Address,
+        acta: BytesN<32>,
+    ) -> Result<(), Error> {
         let mut g = cargar(&env, id)?;
         por.require_auth();
         exigir_parte(&g, &por)?;
@@ -426,6 +456,9 @@ impl GarantiaContract {
         let p = Self::salida_propuesta(env.clone(), id)?;
         if p.propone == por {
             return Err(Error::MismaParte);
+        }
+        if p.acta != acta {
+            return Err(Error::PropuestaDistinta);
         }
         salir(&env, id, &mut g, p.propone, p.acta);
         Ok(())
@@ -462,8 +495,14 @@ impl GarantiaContract {
         Ok(())
     }
 
-    /// La otra parte acepta la prórroga: cambia el fin del contrato.
-    pub fn aceptar_prorroga(env: Env, id: u64, por: Address) -> Result<(), Error> {
+    /// La otra parte acepta la prórroga con la misma fecha: cambia el fin
+    /// del contrato.
+    pub fn aceptar_prorroga(
+        env: Env,
+        id: u64,
+        por: Address,
+        nuevo_fin: u64,
+    ) -> Result<(), Error> {
         let mut g = cargar(&env, id)?;
         por.require_auth();
         exigir_parte(&g, &por)?;
@@ -471,6 +510,12 @@ impl GarantiaContract {
         let p = Self::prorroga(env.clone(), id)?;
         if p.propone == por {
             return Err(Error::MismaParte);
+        }
+        if p.nuevo_fin != nuevo_fin {
+            return Err(Error::PropuestaDistinta);
+        }
+        if p.nuevo_fin <= env.ledger().timestamp() {
+            return Err(Error::FinInvalido);
         }
         g.terminos.fin_contrato = p.nuevo_fin;
         guardar(&env, id, &g);
@@ -599,7 +644,7 @@ impl GarantiaContract {
         al_dueno: i128,
         hash: BytesN<32>,
     ) -> Result<(), Error> {
-        let g = cargar(&env, id)?;
+        let mut g = cargar(&env, id)?;
         por.require_auth();
         exigir_parte(&g, &por)?;
         if !matches!(g.estado, Estado::Reclamada | Estado::EnDisputa) {
@@ -609,6 +654,17 @@ impl GarantiaContract {
             return Err(Error::MontoInvalido);
         }
         no_vacio(&env, &hash)?;
+        // Si el inquilino propone un acuerdo mientras corre su plazo de
+        // respuesta, cuenta como disputa: negociar no le hace perder todo.
+        if g.estado == Estado::Reclamada && por == g.terminos.inquilino {
+            if vencido(&env, g.reclamo_en, g.terminos.plazos.respuesta) {
+                return Err(Error::FueraDePlazo);
+            }
+            g.disputa_en = env.ledger().timestamp();
+            g.estado = Estado::EnDisputa;
+            guardar(&env, id, &g);
+            Disputa { id }.publish(&env);
+        }
         let key = DataKey::Acuerdo(id);
         env.storage().persistent().set(
             &key,
@@ -630,8 +686,15 @@ impl GarantiaContract {
         Ok(())
     }
 
-    /// La otra parte acepta el acuerdo propuesto y se ejecuta.
-    pub fn aceptar_acuerdo(env: Env, id: u64, por: Address) -> Result<(), Error> {
+    /// La otra parte acepta el acuerdo con el mismo monto y el mismo
+    /// documento, y se ejecuta. Si quien propuso los cambió, falla.
+    pub fn aceptar_acuerdo(
+        env: Env,
+        id: u64,
+        por: Address,
+        al_dueno: i128,
+        hash: BytesN<32>,
+    ) -> Result<(), Error> {
         let mut g = cargar(&env, id)?;
         por.require_auth();
         exigir_parte(&g, &por)?;
@@ -641,6 +704,9 @@ impl GarantiaContract {
         let acuerdo = Self::acuerdo(env.clone(), id)?;
         if acuerdo.propone == por {
             return Err(Error::MismaParte);
+        }
+        if acuerdo.al_dueno != al_dueno || acuerdo.hash != hash {
+            return Err(Error::PropuestaDistinta);
         }
         cerrar(&env, id, &mut g, acuerdo.al_dueno, Motivo::Acuerdo);
         Ok(())
@@ -714,6 +780,29 @@ impl GarantiaContract {
             .unwrap_or_default()
     }
 
+    /// Cualquiera puede renovar el alquiler de almacenamiento de una garantía
+    /// abierta (y de sus propuestas), para que no se archive en un contrato
+    /// de años.
+    pub fn extender(env: Env, id: u64) -> Result<(), Error> {
+        let g = cargar(&env, id)?;
+        guardar(&env, id, &g);
+        for key in [
+            DataKey::Acuerdo(id),
+            DataKey::SalidaPropuesta(id),
+            DataKey::Prorroga(id),
+        ] {
+            if env.storage().persistent().has(&key) {
+                env.storage()
+                    .persistent()
+                    .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+            }
+        }
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_UMBRAL, env.storage().max_ttl());
+        Ok(())
+    }
+
     /// Cantidad de garantías creadas (los ids van de 1 a este número).
     pub fn total(env: Env) -> u64 {
         env.storage()
@@ -724,6 +813,10 @@ impl GarantiaContract {
 }
 
 fn validar_terminos(env: &Env, dueno: &Address, t: &Terminos) -> Result<(), Error> {
+    let token: Address = env.storage().instance().get(&DataKey::Token).unwrap();
+    if t.token != token {
+        return Err(Error::TokenNoPermitido);
+    }
     if t.renta <= 0 || t.monto <= 0 {
         return Err(Error::MontoInvalido);
     }

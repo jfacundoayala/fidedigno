@@ -3,7 +3,9 @@
 #  1. crear, depositar, salida anticipada con las dos firmas, reclamo con
 #     prueba (daños, limpieza y servicios), disputa y laudo;
 #  2. "vuelve sola": nadie reclama y, vencida la ventana, un tercero
-#     devuelve el 100% al inquilino.
+#     devuelve el 100% al inquilino;
+#  3. acuerdo de conciliación: el inquilino propone un reparto y el dueño
+#     lo acepta firmando el mismo monto y el mismo documento.
 # Al final muestra el historial verificable del inquilino y del dueño.
 #
 # Uso: bash scripts/contratos.sh script scripts/garantia-testnet.sh
@@ -54,7 +56,8 @@ fi
 echo "canilla: $CANILLA"
 
 paso "Contrato de garantía"
-GARANTIA=$(stellar contract deploy --wasm wasm/fidedigno_garantia.wasm --source-account gt-dueno --network "$RED")
+# El constructor fija el único token que acepta este despliegue: el PEN.
+GARANTIA=$(stellar contract deploy --wasm wasm/fidedigno_garantia.wasm --source-account gt-dueno --network "$RED" -- --token "$PEN_SAC")
 echo "garantía: $GARANTIA"
 
 paso "Líneas de confianza y PEN de prueba para dueño, inquilino y árbitro"
@@ -72,12 +75,13 @@ EOF
 ID=$(invocar "$GARANTIA" gt-dueno crear --dueno "$DUENO" --terminos "$TERMINOS" | tr -d '"')
 echo "garantía N.º $ID"
 
-paso "El inquilino confirma el acta y deposita"
-invocar "$GARANTIA" gt-inquilino depositar --id "$ID" --acta_entrada "$ACTA_ENTRADA"
+paso "El inquilino firma los mismos términos (con la misma acta) y deposita"
+invocar "$GARANTIA" gt-inquilino depositar --id "$ID" --terminos "$TERMINOS"
 
 paso "Salida anticipada: el inquilino la propone y el dueño la confirma (antes del fin hacen falta las dos firmas)"
-invocar "$GARANTIA" gt-inquilino registrar_salida --id "$ID" --por "$INQUILINO" --acta_salida "$(hash "acta de salida de prueba")"
-invocar "$GARANTIA" gt-dueno confirmar_salida --id "$ID" --por "$DUENO"
+ACTA_SALIDA=$(hash "acta de salida de prueba")
+invocar "$GARANTIA" gt-inquilino registrar_salida --id "$ID" --por "$INQUILINO" --acta_salida "$ACTA_SALIDA"
+invocar "$GARANTIA" gt-dueno confirmar_salida --id "$ID" --por "$DUENO" --acta "$ACTA_SALIDA"
 
 paso "El dueño reclama S/ 620 (daños, limpieza y servicios), con prueba en cada rubro: el resto vuelve en el acto"
 RUBROS=$(cat <<EOF
@@ -96,13 +100,30 @@ invocar "$GARANTIA" gt-dueno obtener --id "$ID"
 paso "Caso 2: la garantía vuelve sola"
 ID2=$(invocar "$GARANTIA" gt-dueno crear --dueno "$DUENO" --terminos "$TERMINOS" | tr -d '"')
 echo "garantía N.º $ID2"
-invocar "$GARANTIA" gt-inquilino depositar --id "$ID2" --acta_entrada "$ACTA_ENTRADA"
-invocar "$GARANTIA" gt-inquilino registrar_salida --id "$ID2" --por "$INQUILINO" --acta_salida "$(hash "acta de salida 2")"
-invocar "$GARANTIA" gt-dueno confirmar_salida --id "$ID2" --por "$DUENO"
+invocar "$GARANTIA" gt-inquilino depositar --id "$ID2" --terminos "$TERMINOS"
+ACTA2=$(hash "acta de salida 2")
+invocar "$GARANTIA" gt-inquilino registrar_salida --id "$ID2" --por "$INQUILINO" --acta_salida "$ACTA2"
+invocar "$GARANTIA" gt-dueno confirmar_salida --id "$ID2" --por "$DUENO" --acta "$ACTA2"
 echo "El dueño no reclama. Esperando que venza la ventana de $PLAZO segundos…"
 sleep $((PLAZO + 15))
 paso "Un tercero (el emisor) ejecuta la devolución: el 100% vuelve al inquilino"
 invocar "$GARANTIA" gt-emisor devolver_sin_reclamo --id "$ID2"
+
+paso "Caso 3: acuerdo de conciliación"
+invocar "$CANILLA" gt-inquilino pedir --a "$INQUILINO"
+ID3=$(invocar "$GARANTIA" gt-dueno crear --dueno "$DUENO" --terminos "$TERMINOS" | tr -d '"')
+echo "garantía N.º $ID3"
+invocar "$GARANTIA" gt-inquilino depositar --id "$ID3" --terminos "$TERMINOS"
+ACTA3=$(hash "acta de salida 3")
+invocar "$GARANTIA" gt-inquilino registrar_salida --id "$ID3" --por "$INQUILINO" --acta_salida "$ACTA3"
+invocar "$GARANTIA" gt-dueno confirmar_salida --id "$ID3" --por "$DUENO" --acta "$ACTA3"
+RUBROS3='[{"concepto":"RentaImpaga","monto":"'"$((1000 * SOL))"'","prueba":"'"$(hash "estado de cuenta de la renta")"'"}]'
+invocar "$GARANTIA" gt-dueno reclamar --id "$ID3" --rubros "$RUBROS3"
+invocar "$GARANTIA" gt-inquilino disputar --id "$ID3"
+CONCILIACION=$(hash "acta de conciliacion MINJUS de prueba")
+paso "El inquilino propone S/ 500 para el dueño (acta de conciliación) y el dueño acepta el mismo monto y documento"
+invocar "$GARANTIA" gt-inquilino proponer_acuerdo --id "$ID3" --por "$INQUILINO" --al_dueno "$((500 * SOL))" --hash "$CONCILIACION"
+invocar "$GARANTIA" gt-dueno aceptar_acuerdo --id "$ID3" --por "$DUENO" --al_dueno "$((500 * SOL))" --hash "$CONCILIACION"
 
 paso "Historial verificable"
 invocar "$GARANTIA" gt-emisor historial --cuenta "$INQUILINO"
