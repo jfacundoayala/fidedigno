@@ -24,28 +24,84 @@
 
     <section class="hero">
       <div class="hero-in">
-        <p class="eyebrow">Garantía de alquiler en soles · sobre Stellar</p>
-        <h1>Tu garantía de alquiler <em>vuelve sola.</em></h1>
-        <p class="hero-lead">
-          La plata queda en un contrato de Stellar con reglas fijas. <strong>Nadie puede sacarla fuera de esas
-          reglas:</strong> ni el dueño, ni el inquilino, ni nosotros.
-        </p>
+        <div class="hero-texto">
+          <p class="eyebrow revelar">Garantía de alquiler en soles · sobre Stellar</p>
+          <h1 class="revelar">Tu garantía de alquiler <em>vuelve sola.</em></h1>
+          <p class="hero-lead revelar">
+            La plata queda en un contrato de Stellar con reglas fijas. <strong>Nadie puede sacarla fuera de esas
+            reglas:</strong> ni el dueño, ni el inquilino, ni nosotros.
+          </p>
+          <div class="hero-cta revelar">
+            <a class="boton" href="#app" data-ir="crear">Crear una garantía</a>
+            <a class="boton secundario" href="#app" data-ir="ver" data-id="2">Ver una que volvió sola →</a>
+          </div>
+        </div>
+
+        <div class="hero-visual revelar" aria-hidden="true">
+          <div class="halo"></div>
+          <div class="mock">
+            <div class="mock-top">
+              <span class="mock-id">Garantía N.º 2</span>
+              <span class="mock-estado" id="mock-estado">Activa</span>
+            </div>
+            <p class="mock-monto">S/ 6.712<span>,00</span></p>
+            <p class="mock-sub">2 rentas · Jesús María · PEN en Stellar</p>
+            <ol class="mock-pasos" id="mock-pasos">
+              <li><span class="tilde"></span>Depositada en el contrato</li>
+              <li><span class="tilde"></span>Salida firmada por las dos partes</li>
+              <li>
+                <span class="tilde"></span>
+                <div class="mock-ventana">Ventana de reclamo<div class="barra"><i></i></div></div>
+              </li>
+              <li class="final"><span class="tilde"></span>Volvió sola al inquilino: S/ 6.712</li>
+            </ol>
+          </div>
+          <div class="chip chip-a"><span class="punto"></span>Sin administrador</div>
+          <div class="chip chip-b">⛓ Soroban · Testnet</div>
+          <div class="moneda" id="moneda">S/</div>
+        </div>
+      </div>
+
+      <div class="pasos-wrap">
         <div class="pasos">
-          <article>
-            <span class="num">1</span>
+          <article class="revelar">
+            <span class="icono">
+              <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
+            </span>
             <h3>Si nadie reclama, vuelve sola</h3>
             <p>Vencida la ventana de reclamo, cualquiera puede ejecutar la devolución del 100% al inquilino.</p>
           </article>
-          <article>
-            <span class="num">2</span>
+          <article class="revelar">
+            <span class="icono">
+              <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+            </span>
             <h3>Descuentos solo con prueba</h3>
             <p>Renta impaga, servicios, daños o limpieza, con prueba en cada rubro. Nunca el desgaste normal.</p>
           </article>
-          <article>
-            <span class="num">3</span>
+          <article class="revelar">
+            <span class="icono">
+              <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg>
+            </span>
             <h3>Nadie decide solo</h3>
             <p>La salida anticipada y la prórroga necesitan las dos firmas. Si hay disputa: conciliación o árbitro de Arbitra Perú.</p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="datos">
+      <div class="datos-in">
+        <div class="dato revelar">
+          <strong data-contar="6700" data-prefijo="S/ ">S/ 6.700</strong>
+          <span>queda en manos del dueño en un alquiler típico de Lima (2 rentas de S/ 3.356, Urbania 2026)</span>
+        </div>
+        <div class="dato revelar">
+          <strong data-contar="30.8" data-sufijo="%">30,8%</strong>
+          <span>de los inquilinos de Lima no pagó a tiempo en 2025: el dueño también necesita garantías</span>
+        </div>
+        <div class="dato revelar">
+          <strong data-contar="93.1" data-sufijo="%">93,1%</strong>
+          <span>de los hogares venezolanos en Perú alquila, casi sin historial para mostrar (INEI, ENPOVE 2022)</span>
         </div>
       </div>
     </section>
@@ -64,7 +120,7 @@
         <p id="pen-estado" class="status" role="status"></p>
       </section>
 
-      <nav class="tabs" role="tablist">
+      <nav class="tabs" id="app" role="tablist">
         <button type="button" data-tab="crear" class="activo">Crear garantía</button>
         <button type="button" data-tab="ver">Ver una garantía</button>
         <button type="button" data-tab="clausula">Cláusula arbitral</button>

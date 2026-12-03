@@ -1,6 +1,7 @@
 // Pantallas del dueño, el inquilino y el árbitro.
 
 import "./polyfill.ts";
+import "./hero.ts";
 import { Buffer } from "buffer";
 import {
   CONFIG,
