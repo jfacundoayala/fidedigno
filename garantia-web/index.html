@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fidedigno · Tu garantía de alquiler vuelve sola</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1>Fidedigno</h1>
+        <p class="lead">Tu garantía de alquiler, en soles, vuelve sola · Stellar Testnet</p>
+      </div>
+      <div id="billetera"></div>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p>
+          La garantía queda en un contrato de Stellar que <strong>no controla nadie</strong>.
+          Si el dueño no reclama a tiempo, vuelve sola al inquilino. Si reclama, solo puede
+          descontar <strong>renta impaga, servicios, daños o limpieza, con prueba</strong>, y nunca
+          el desgaste normal. Si no hay
+          acuerdo, decide un árbitro de Arbitra Perú (MINJUS), o se ejecuta lo que firmen
+          las dos partes en una conciliación.
+        </p>
+        <p id="cuenta" class="status"></p>
+        <div class="row">
+          <button id="btn-trust" type="button" class="secondary">1. Agregar PEN a mi billetera</button>
+          <button id="btn-canilla" type="button" class="secondary">2. Pedir 10.000 PEN de prueba</button>
+        </div>
+        <p id="pen-estado" class="status" role="status"></p>
+      </section>
+
+      <nav class="tabs" role="tablist">
+        <button type="button" data-tab="crear" class="activo">Soy dueño: crear garantía</button>
+        <button type="button" data-tab="ver">Ver una garantía</button>
+        <button type="button" data-tab="clausula">Cláusula arbitral</button>
+      </nav>
+
+      <section id="tab-crear">
+        <h2>Crear una garantía</h2>
+        <p class="muted">Firma el dueño. El inquilino después confirma el acta y deposita.</p>
+        <form id="form-crear">
+          <label>Cuenta del inquilino <input name="inquilino" required placeholder="G..." /></label>
+          <label>Cuenta del árbitro <input name="arbitro" required placeholder="G..." />
+            <small>El árbitro único que eligen juntos (por ejemplo, designado por Arbitra Perú).</small>
+          </label>
+          <div class="grid2">
+            <label>Renta mensual (S/) <input name="renta" required inputmode="decimal" value="3356" /></label>
+            <label>Garantía en rentas
+              <select name="meses">
+                <option value="1">1 renta</option>
+                <option value="2" selected>2 rentas</option>
+                <option value="3">3 rentas (tope legal propuesto)</option>
+              </select>
+            </label>
+          </div>
+          <label>Fin del contrato de alquiler <input name="fin" type="date" required /></label>
+          <label>Plazos
+            <select name="plazos">
+              <option value="demo" selected>Demo: 3 minutos cada uno</option>
+              <option value="real">Reales: 5 días para reclamar (≈3 días hábiles), 7 para responder, 30 para el árbitro</option>
+            </select>
+          </label>
+          <label class="file">Contrato de alquiler (PDF) <input name="contrato" type="file" required /></label>
+          <div id="checklist-entrada"></div>
+          <label class="file">Fotos del acta de entrada (una o más por ambiente) <input name="acta" type="file" multiple required />
+            <small>Los archivos no salen de tu dispositivo: solo se guarda su huella (hash), junto con la del checklist.
+              Al crear se baja <code>acta-entrada.json</code>: pasáselo al inquilino con las fotos para que firme la misma acta.</small>
+          </label>
+          <button type="submit">Firmar acta y crear garantía</button>
+        </form>
+        <p id="crear-estado" class="status" role="status"></p>
+      </section>
+
+      <section id="tab-ver" hidden>
+        <h2>Ver una garantía</h2>
+        <form id="form-buscar" class="row">
+          <input name="id" required inputmode="numeric" placeholder="Número de garantía" />
+          <button type="submit">Buscar</button>
+        </form>
+        <div id="detalle"></div>
+        <p id="ver-estado" class="status" role="status"></p>
+      </section>
+
+      <section id="tab-clausula" hidden>
+        <h2>Cláusula arbitral (modelo)</h2>
+        <p class="muted">
+          Para que Arbitra Perú (Centro de Arbitraje Popular del MINJUS) pueda resolver,
+          el contrato de alquiler necesita un convenio arbitral. Modelo orientativo:
+          revisalo con un abogado.
+        </p>
+        <pre id="clausula"></pre>
+        <button id="btn-copiar" type="button" class="secondary">Copiar</button>
+      </section>
+    </main>
+
+    <footer>
+      Prototipo para Stellar Codember Perú 2026. Testnet: el PEN es de prueba. En mainnet se usaría
+      el PEN de un ancla de soles (por ejemplo, Anclap, con depósito y retiro bancario por SEP-24).
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
