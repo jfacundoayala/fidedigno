@@ -759,9 +759,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "fidedigno-garantia"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "fidedigno-pen-prueba"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "fidedigno-verificacion"
 version = "0.1.0"
 dependencies = [
+ "ed25519-dalek",
  "soroban-sdk",
 ]
 
