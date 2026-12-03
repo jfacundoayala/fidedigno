@@ -7,6 +7,8 @@ import {
   CONFIG,
   MIN_MONTO,
   MIN_PLAZO,
+  MIN_PLAZO_PRODUCCION,
+  minPlazo,
   aUnidades,
   agregarPen,
   alCambiarCuenta,
@@ -184,12 +186,15 @@ async function accion(
     });
   poner(true);
   estado(el, `${texto}… Revisa tu billetera.`);
+  const firmada = () => estado(el, "Firmada. Esperando que la red la confirme…");
+  window.addEventListener("fidedigno:firmada", firmada);
   try {
     const msg = await fn();
     estado(el, msg || "Listo, ya quedó confirmado en la red.", "ok");
   } catch (e) {
     estado(el, mensajeDeError(e), "error");
   } finally {
+    window.removeEventListener("fidedigno:firmada", firmada);
     poner(false);
   }
 }
@@ -264,7 +269,7 @@ async function revisarRetirable(): Promise<void> {
       st,
       "Retirando",
       async () => {
-        const cobrado = await escribir<bigint>("retirar", { cuenta: a });
+        const cobrado = await escribir<bigint>("retirar", { cuenta: a, destino: a });
         await mostrarCuenta(cuenta());
         return `Listo, retiraste ${soles(cobrado)}.`;
       },
@@ -330,8 +335,9 @@ $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
     }
     const plazos = PLAZOS[String(f.get("plazos")) as keyof typeof PLAZOS];
     if (!plazos) throw new Error("Elige los plazos.");
-    if ([plazos.reclamo, plazos.respuesta, plazos.arbitro].some((p) => p < MIN_PLAZO)) {
-      throw new Error("Cada plazo debe ser de al menos 2 minutos.");
+    const piso = await minPlazo().catch(() => MIN_PLAZO);
+    if ([plazos.reclamo, plazos.respuesta, plazos.arbitro].some((p) => p < piso)) {
+      throw new Error(`Este despliegue exige plazos de al menos ${duracion(piso)}. Elige plazos más largos.`);
     }
     const contrato = $<HTMLInputElement>("#form-crear input[name=contrato]").files!;
     const fotos = $<HTMLInputElement>("#form-crear input[name=acta]").files!;
@@ -432,6 +438,8 @@ interface Extra {
 }
 
 const fecha = (s: bigint) => new Date(Number(s) * 1000).toLocaleDateString("es-PE");
+const fechaHora = (s: bigint) =>
+  new Date(Number(s) * 1000).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
 
 function textoHistorial(h: Historial | undefined, rol: "inquilino" | "propietario"): string {
   if (!h) return "sin datos";
@@ -482,8 +490,8 @@ function pintar(id: bigint, g: Garantia, x: Extra): void {
         ${tag === "Cerrada" && g.hash_cierre ? `<dt>Huella del laudo o acuerdo</dt><dd><code title="${hex(g.hash_cierre)}">${hex(g.hash_cierre).slice(0, 16)}…</code></dd>` : ""}
       </dl>
       ${rubros ? `<p><strong>Reclamo por ${soles(g.reclamado)}</strong></p><ul>${rubros}</ul>` : ""}
-      ${x.salida ? `<p class="aviso">Salida anticipada propuesta por ${x.salida.propone === g.dueno ? "el propietario" : "el inquilino"}. Falta que la otra parte la confirme, y hasta entonces no corre ningún plazo.</p>` : ""}
-      ${x.prorroga ? `<p class="aviso">Prórroga propuesta por ${x.prorroga.propone === g.dueno ? "el propietario" : "el inquilino"} hasta el ${fecha(x.prorroga.nuevo_fin)}. Falta que la otra parte la apruebe.</p>` : ""}
+      ${x.salida ? `<p class="aviso">Salida anticipada propuesta por ${x.salida.propone === g.dueno ? "el propietario" : "el inquilino"}. Falta que la otra parte la confirme, y hasta entonces no corre ningún plazo.${venceTexto(x.salida.en, t)}</p>` : ""}
+      ${x.prorroga ? `<p class="aviso">Prórroga propuesta por ${x.prorroga.propone === g.dueno ? "el propietario" : "el inquilino"} hasta el ${fecha(x.prorroga.nuevo_fin)}. Falta que la otra parte la apruebe.${venceTexto(x.prorroga.en, t)}</p>` : ""}
       <div class="historial">
         <p><strong>Historial verificable</strong> <span class="muted">(lo lleva el contrato, sin datos personales)</span></p>
         <ul>
@@ -698,6 +706,13 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
   }
 }
 
+/** Cuándo vence una propuesta de salida o de prórroga (como en el contrato). */
+function venceTexto(en: bigint | undefined, t: Terminos): string {
+  if (en === undefined) return "";
+  const vigencia = t.plazos.respuesta > 86_400n ? t.plazos.respuesta : 86_400n;
+  return ` Si nadie la acepta, vence el ${fechaHora(en + vigencia)}.`;
+}
+
 /** Lo que firma el inquilino al depositar, en palabras. */
 function resumenTerminos(t: Terminos): HTMLElement {
   const div = document.createElement("div");
@@ -714,7 +729,7 @@ function resumenTerminos(t: Terminos): HTMLElement {
       <dt>Plazo del árbitro para decidir</dt><dd>${duracion(t.plazos.arbitro)}</dd>
       <dt>Cuenta del árbitro</dt><dd><code>${esc(t.arbitro)}</code></dd>
     </dl>
-    ${corto ? `<p class="aviso">Ojo, hay plazos de menos de 48 horas. Eso solo tiene sentido en una demostración.</p>` : ""}`;
+    ${corto ? `<p class="aviso">Ojo, hay plazos de menos de 48 horas. Eso solo tiene sentido en una demostración. En producción el contrato exigiría al menos ${duracion(MIN_PLAZO_PRODUCCION)}.</p>` : ""}`;
   return div;
 }
 

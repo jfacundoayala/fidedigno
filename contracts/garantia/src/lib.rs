@@ -27,8 +27,14 @@
 //! - Los pagos no se pueden trabar: si una cuenta no puede recibir el PEN
 //!   (borró o limitó su línea de confianza), el monto queda a su nombre y lo
 //!   cobra cuando quiera con `retirar`. Se consulta con `retirable`.
-//! - Mínimos: la garantía es de al menos S/ 100 y cada plazo de al menos
-//!   2 minutos.
+//! - Mínimos: la garantía es de al menos S/ 100 y cada plazo respeta el
+//!   mínimo fijado al desplegar (2 minutos en Testnet, 72 horas en
+//!   producción).
+//! - Las propuestas de salida y de prórroga vencen: la otra parte tiene el
+//!   plazo de respuesta (y al menos un día) para aceptarlas.
+//! - Cualquier propuesta de acuerdo hecha mientras corre el plazo de
+//!   respuesta abre la disputa, así negociar no le hace perder el plazo a
+//!   nadie.
 
 #![no_std]
 
@@ -58,6 +64,9 @@ pub const MIN_MONTO: i128 = 100 * 10_000_000;
 pub const MAX_RENTAS: i128 = 3;
 /// Tope de la duración del contrato (o de una prórroga) desde hoy: 5 años.
 pub const MAX_DURACION: u64 = 5 * 365 * 24 * 60 * 60;
+/// Vigencia mínima de una propuesta de salida o de prórroga: un día. La
+/// vigencia real es el plazo de respuesta si es mayor.
+pub const MIN_VIGENCIA: u64 = 24 * 60 * 60;
 
 const DIA_EN_LEDGERS: u32 = 17_280;
 const TTL_UMBRAL: u32 = 30 * DIA_EN_LEDGERS;
@@ -164,6 +173,8 @@ pub struct Acuerdo {
 pub struct SalidaPropuesta {
     pub propone: Address,
     pub acta: BytesN<32>,
+    /// Cuándo se propuso. Vence según `vigencia`.
+    pub en: u64,
 }
 
 /// Prórroga del contrato propuesta por una parte.
@@ -172,6 +183,8 @@ pub struct SalidaPropuesta {
 pub struct Prorroga {
     pub propone: Address,
     pub nuevo_fin: u64,
+    /// Cuándo se propuso. Vence según `vigencia`.
+    pub en: u64,
 }
 
 /// Historial público de una cuenta. Solo cuenta garantías cerradas.
@@ -242,6 +255,8 @@ pub enum Error {
     TokenNoPermitido = 23,
     /// La cuenta no tiene pagos retenidos para retirar.
     NadaQueRetirar = 24,
+    /// La propuesta venció sin que la otra parte la aceptara.
+    PropuestaVencida = 25,
 }
 
 #[contractevent]
@@ -273,6 +288,7 @@ pub struct PagoRetenido {
 pub struct Retirado {
     #[topic]
     pub cuenta: Address,
+    pub destino: Address,
     pub monto: i128,
 }
 
@@ -505,6 +521,7 @@ impl GarantiaContract {
                 &SalidaPropuesta {
                     propone: por.clone(),
                     acta: acta_salida,
+                    en: env.ledger().timestamp(),
                 },
             );
             env.storage()
@@ -534,6 +551,9 @@ impl GarantiaContract {
         if p.acta != acta {
             return Err(Error::PropuestaDistinta);
         }
+        if vencido(&env, p.en, vigencia(&g)) {
+            return Err(Error::PropuestaVencida);
+        }
         salir(&env, id, &mut g, p.propone, p.acta, Some(por));
         Ok(())
     }
@@ -555,6 +575,7 @@ impl GarantiaContract {
             &Prorroga {
                 propone: por.clone(),
                 nuevo_fin,
+                en: env.ledger().timestamp(),
             },
         );
         env.storage()
@@ -587,6 +608,9 @@ impl GarantiaContract {
         }
         if p.nuevo_fin != nuevo_fin {
             return Err(Error::PropuestaDistinta);
+        }
+        if vencido(&env, p.en, vigencia(&g)) {
+            return Err(Error::PropuestaVencida);
         }
         if p.nuevo_fin <= env.ledger().timestamp() {
             return Err(Error::FinInvalido);
@@ -728,9 +752,11 @@ impl GarantiaContract {
             return Err(Error::MontoInvalido);
         }
         no_vacio(&env, &hash)?;
-        // Si el inquilino propone un acuerdo mientras corre su plazo de
-        // respuesta, cuenta como disputa: negociar no le hace perder todo.
-        if g.estado == Estado::Reclamada && por == g.terminos.inquilino {
+        // Una propuesta de acuerdo durante el plazo de respuesta (de
+        // cualquiera de las dos partes) abre la disputa. Así el inquilino no
+        // pierde su plazo por negociar una oferta del dueño, y el dueño no
+        // puede ofrecer algo y después ejecutar el reclamo completo.
+        if g.estado == Estado::Reclamada {
             if vencido(&env, g.reclamo_en, g.terminos.plazos.respuesta) {
                 return Err(Error::FueraDePlazo);
             }
@@ -826,9 +852,10 @@ impl GarantiaContract {
     }
 
     /// La cuenta cobra los pagos que quedaron retenidos a su nombre porque
-    /// no podía recibir el PEN (por ejemplo, sin línea de confianza).
-    /// Devuelve el monto cobrado.
-    pub fn retirar(env: Env, cuenta: Address) -> Result<i128, Error> {
+    /// no podía recibir el PEN (por ejemplo, sin línea de confianza). Los
+    /// manda a `destino`, que puede ser ella misma u otra cuenta suya si la
+    /// original ya no puede recibir. Devuelve el monto cobrado.
+    pub fn retirar(env: Env, cuenta: Address, destino: Address) -> Result<i128, Error> {
         cuenta.require_auth();
         let key = DataKey::Retirable(cuenta.clone());
         let monto: i128 = env.storage().persistent().get(&key).unwrap_or(0);
@@ -840,10 +867,10 @@ impl GarantiaContract {
         let token: Address = env.storage().instance().get(&DataKey::Token).unwrap();
         token::TokenClient::new(&env, &token).transfer(
             &env.current_contract_address(),
-            &cuenta,
+            &destino,
             &monto,
         );
-        Retirado { cuenta, monto }.publish(&env);
+        Retirado { cuenta, destino, monto }.publish(&env);
         Ok(monto)
     }
 
@@ -921,13 +948,17 @@ impl GarantiaContract {
     }
 
     /// Cualquiera puede renovar el almacenamiento del historial de una
-    /// cuenta, para que su reputación no se archive.
+    /// cuenta y de sus pagos retenidos, para que no se archiven.
     pub fn extender_historial(env: Env, cuenta: Address) {
-        let key = DataKey::Historial(cuenta);
-        if env.storage().persistent().has(&key) {
-            env.storage()
-                .persistent()
-                .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+        for key in [
+            DataKey::Historial(cuenta.clone()),
+            DataKey::Retirable(cuenta),
+        ] {
+            if env.storage().persistent().has(&key) {
+                env.storage()
+                    .persistent()
+                    .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+            }
         }
     }
 
@@ -958,6 +989,8 @@ fn validar_terminos(env: &Env, dueno: &Address, t: &Terminos) -> Result<(), Erro
     if *dueno == t.inquilino || *dueno == t.arbitro || t.inquilino == t.arbitro {
         return Err(Error::PartesRepetidas);
     }
+    no_vacio(env, &t.hash_contrato)?;
+    no_vacio(env, &t.acta_entrada)?;
     let min_plazo: u64 = env.storage().instance().get(&DataKey::MinPlazo).unwrap();
     for p in [t.plazos.reclamo, t.plazos.respuesta, t.plazos.arbitro] {
         if p < min_plazo || p > MAX_PLAZO {
@@ -1037,6 +1070,11 @@ fn no_vacio(env: &Env, hash: &BytesN<32>) -> Result<(), Error> {
         return Err(Error::HashVacio);
     }
     Ok(())
+}
+
+/// Cuánto vive una propuesta de salida o de prórroga sin ser aceptada.
+fn vigencia(g: &Garantia) -> u64 {
+    g.terminos.plazos.respuesta.max(MIN_VIGENCIA)
 }
 
 fn vencido(env: &Env, desde: u64, plazo: u64) -> bool {

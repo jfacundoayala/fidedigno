@@ -108,6 +108,8 @@ async function firmar(xdr: string): Promise<{ signedTxXdr: string; signerAddress
   if (firmada.signerAddress && firmada.signerAddress !== address) {
     throw new Error("La billetera firmó con otra cuenta. Elige la cuenta conectada y vuelve a intentar.");
   }
+  // Avisa a la pantalla que ya está firmada y falta la confirmación de la red.
+  window.dispatchEvent(new Event("fidedigno:firmada"));
   return firmada;
 }
 
@@ -169,10 +171,13 @@ export interface Acuerdo {
 export interface SalidaPropuesta {
   propone: string;
   acta: Uint8Array;
+  /** Cuándo se propuso (vence con el plazo de respuesta, o un día como mínimo). */
+  en?: bigint;
 }
 export interface Prorroga {
   propone: string;
   nuevo_fin: bigint;
+  en?: bigint;
 }
 export interface Historial {
   como_inquilino: number;
@@ -187,7 +192,7 @@ const ERRORES: Record<number, string> = {
   1: "El monto no es válido. La garantía debe ser de al menos S/ 100.00 y ningún monto puede ser negativo ni superar el saldo.",
   2: "La garantía no puede superar 3 rentas.",
   3: "El propietario, el inquilino y el árbitro deben ser cuentas distintas.",
-  4: "Cada plazo debe ser de al menos 2 minutos y como máximo 1 año.",
+  4: "Cada plazo debe respetar el mínimo de este despliegue y durar como máximo 1 año.",
   5: "No existe una garantía con ese número.",
   6: "Esa acción no corresponde al estado actual de la garantía.",
   7: "El acta de entrada no coincide con la que firmó el propietario.",
@@ -200,7 +205,7 @@ const ERRORES: Record<number, string> = {
   14: "El laudo no puede superar lo reclamado.",
   15: "No hay un acuerdo propuesto.",
   16: "Esta propuesta la tiene que aceptar la otra parte.",
-  17: "Falta el archivo (hash vacío).",
+  17: "Falta un archivo (hash vacío). Adjunta el contrato, el acta o la prueba.",
   18: "No hay una salida propuesta para confirmar.",
   19: "La fecha de fin del contrato no es válida o ya pasó (debe ser una fecha futura, de hasta 5 años desde hoy).",
   20: "No hay una prórroga propuesta.",
@@ -208,11 +213,28 @@ const ERRORES: Record<number, string> = {
   22: "Los términos cambiaron. Revísalos antes de depositar.",
   23: "Este contrato solo acepta el PEN configurado.",
   24: "Tu cuenta no tiene pagos pendientes para retirar.",
+  25: "La propuesta venció sin respuesta. Pídele a la otra parte que la haga de nuevo.",
 };
 
-/** Mínimos del contrato (MIN_MONTO y MIN_PLAZO). */
+/** Mínimos del contrato (MIN_MONTO y el piso absoluto MIN_PLAZO). */
 export const MIN_MONTO = 100n * UNIDAD;
 export const MIN_PLAZO = 120n;
+/** Mínimo recomendado en producción: 72 horas. */
+export const MIN_PLAZO_PRODUCCION = 72n * 3600n;
+
+let minPlazoPromesa: Promise<bigint> | undefined;
+/** El plazo mínimo que fijó este despliegue en su constructor. */
+export function minPlazo(): Promise<bigint> {
+  minPlazoPromesa ??= leer<bigint>("min_plazo").catch((e) => {
+    minPlazoPromesa = undefined;
+    throw e;
+  });
+  return minPlazoPromesa;
+}
+
+/** La transacción salió firmada pero la red todavía no la confirmó. */
+const PENDIENTE =
+  "La transacción se envió y la red todavía no la confirma. Espera unos segundos y vuelve a cargar la garantía antes de intentar de nuevo.";
 
 export function mensajeDeError(e: unknown): string {
   const texto =
@@ -224,6 +246,7 @@ export function mensajeDeError(e: unknown): string {
   const m = texto.match(/Error\(Contract, #(\d+)\)/);
   if (m) return ERRORES[Number(m[1])] ?? texto;
   if (/User declined|rejected/i.test(texto)) return "Cancelaste la firma en la billetera.";
+  if (/timeout|timed out|TRY_AGAIN_LATER|still pending|Waited/i.test(texto)) return PENDIENTE;
   return texto;
 }
 

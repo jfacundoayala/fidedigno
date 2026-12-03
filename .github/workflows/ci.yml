@@ -5,15 +5,37 @@ on:
     branches: [main, feat/garantia-alquiler]
   pull_request:
 
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: 1.99.1
+  CLI_VERSION: 30.0.1
+  CLI_SHA256: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
+
 jobs:
   contratos:
     name: Contratos (cargo test)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p fidedigno-garantia -p fidedigno-pen-prueba
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Rust fijado
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target wasm32v1-none
+          rustup default "$RUST_VERSION"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo test --locked -p fidedigno-garantia -p fidedigno-pen-prueba
+      - name: Wasm con las mismas herramientas del release
+        run: |
+          curl -sSfL -o cli.tar.gz "https://github.com/stellar/stellar-cli/releases/download/v${CLI_VERSION}/stellar-cli-${CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${CLI_SHA256}  cli.tar.gz" | sha256sum -c -
+          sudo tar -xzf cli.tar.gz -C /usr/local/bin stellar
+          stellar contract build --package fidedigno-garantia \
+            --meta source_repo=github:${{ github.repository }} \
+            --meta home_domain=fidedigno-codember.vercel.app
+          sha256sum target/wasm32v1-none/release/fidedigno_garantia.wasm
 
   web:
     name: Web (tipos y build)
@@ -22,11 +44,13 @@ jobs:
       run:
         working-directory: garantia-web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: garantia-web/package-lock.json
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run build

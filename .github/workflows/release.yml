@@ -6,6 +6,10 @@
 # Stellar CLI 30.0.1 y Rust 1.99.1, porque soroban-sdk 30 exige el CLI 30
 # y esa Action todavía trae el 28.1.0. Son las mismas versiones de
 # scripts/contratos.sh, así el build local y el de GitHub coinciden.
+#
+# Cadena de suministro: Actions fijadas por commit, checksum del CLI,
+# Cargo.lock obligatorio, credenciales de git sin persistir y la etiqueta
+# tiene que coincidir con la versión del paquete y estar en main.
 name: Release verificable del contrato
 
 on:
@@ -14,21 +18,36 @@ on:
       - "v*"
 
 permissions:
-  id-token: write
-  contents: write
-  attestations: write
+  contents: read
 
 env:
   PAQUETE: fidedigno-garantia
   CLI_VERSION: 30.0.1
+  CLI_SHA256: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
   RUST_VERSION: 1.99.1
   HOME_DOMAIN: fidedigno-codember.vercel.app
 
 jobs:
   garantia:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: La etiqueta coincide con la versión y está en main
+        env:
+          ETIQUETA: ${{ github.ref_name }}
+        run: |
+          VERSION=$(cargo metadata --format-version=1 --no-deps | jq -r '.packages[] | select(.name=="'"$PAQUETE"'") | .version')
+          test "$ETIQUETA" = "v$VERSION" || { echo "La etiqueta $ETIQUETA no coincide con la versión $VERSION"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "La etiqueta no está en main"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Rust con destino wasm32v1-none
         run: |
@@ -36,18 +55,20 @@ jobs:
           rustup default "$RUST_VERSION"
           rustc --version
 
-      - name: Stellar CLI
+      - name: Stellar CLI (con checksum)
         run: |
-          curl -sSfL "https://github.com/stellar/stellar-cli/releases/download/v${CLI_VERSION}/stellar-cli-${CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin stellar
+          curl -sSfL -o cli.tar.gz "https://github.com/stellar/stellar-cli/releases/download/v${CLI_VERSION}/stellar-cli-${CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${CLI_SHA256}  cli.tar.gz" | sha256sum -c -
+          sudo tar -xzf cli.tar.gz -C /usr/local/bin stellar
+          rm cli.tar.gz
           stellar --version
 
       - name: Compilar el contrato
         run: |
+          cargo fetch --locked
           stellar contract build --package "$PAQUETE" \
             --meta source_repo=github:${{ github.repository }} \
             --meta home_domain=${HOME_DOMAIN}
-          VERSION=$(cargo metadata --format-version=1 --no-deps | jq -r '.packages[] | select(.name=="'"$PAQUETE"'") | .version')
           WASM="${PAQUETE}_v${VERSION}.wasm"
           cp target/wasm32v1-none/release/fidedigno_garantia.wasm "$WASM"
           HASH=$(sha256sum "$WASM" | cut -d' ' -f1)
@@ -58,13 +79,15 @@ jobs:
       - name: Publicar el release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ETIQUETA: ${{ github.ref_name }}
         run: |
-          gh release create "${{ github.ref_name }}" "$WASM" \
-            --title "Contrato de la garantía ${{ github.ref_name }}" \
+          gh release create "$ETIQUETA" "$WASM" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Contrato de la garantía $ETIQUETA" \
             --notes "Wasm compilado por GitHub Actions con Rust ${RUST_VERSION} y Stellar CLI ${CLI_VERSION}. SHA-256 ${WASM_HASH}"
 
       - name: Atestación de origen
-        uses: actions/attest-build-provenance@v1
+        uses: actions/attest-build-provenance@ef244123eb79f2f7a7e75d99086184180e6d0018 # v1
         with:
           subject-path: ${{ env.WASM }}
           subject-name: ${{ env.WASM }}
@@ -83,6 +106,7 @@ jobs:
           # Se avisa a las dos redes: el contrato vive en Testnet.
           for red in testnet public; do
             echo "== $red"
-            curl -sS -X POST "https://api.stellar.expert/explorer/${red}/contract-validation/match"               -H "Content-Type: application/json" -d "$JSON" --max-time 30 || true
+            curl -sS -X POST "https://api.stellar.expert/explorer/${red}/contract-validation/match" \
+              -H "Content-Type: application/json" -d "$JSON" --max-time 30 || true
             echo
           done

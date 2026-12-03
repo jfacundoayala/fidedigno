@@ -721,18 +721,18 @@ fn un_pago_que_no_se_puede_recibir_queda_para_retirar() {
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial() - MONTO);
 
     // Mientras siga sin poder recibir, retirar falla y el saldo sigue ahí.
-    assert!(t.c.try_retirar(&t.inquilino).is_err());
+    assert!(t.c.try_retirar(&t.inquilino, &t.inquilino).is_err());
     assert_eq!(t.c.retirable(&t.inquilino), MONTO);
 
     // Con la línea habilitada de nuevo, lo cobra.
     admin.set_authorized(&t.inquilino, &true);
-    assert_eq!(t.c.retirar(&t.inquilino), MONTO);
+    assert_eq!(t.c.retirar(&t.inquilino, &t.inquilino), MONTO);
     hubo_eventos(&t);
     assert_eq!(t.c.retirable(&t.inquilino), 0);
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial());
     assert_eq!(t.pen.balance(&t.c.address), 0);
     assert_eq!(
-        t.c.try_retirar(&t.inquilino),
+        t.c.try_retirar(&t.inquilino, &t.inquilino),
         Err(Ok(Error::NadaQueRetirar))
     );
 }
@@ -754,7 +754,7 @@ fn lo_retenido_se_acumula_por_cuenta() {
     assert_eq!(t.c.retirable(&t.inquilino), MONTO - 400 * SOL);
     assert_eq!(t.pen.balance(&t.dueno), 400 * SOL);
     admin.set_authorized(&t.inquilino, &true);
-    assert_eq!(t.c.retirar(&t.inquilino), MONTO - 400 * SOL);
+    assert_eq!(t.c.retirar(&t.inquilino, &t.inquilino), MONTO - 400 * SOL);
     assert_eq!(t.pen.balance(&t.inquilino), saldo_inicial() - 400 * SOL);
     assert_eq!(t.pen.balance(&t.c.address), 0);
 }
@@ -790,4 +790,204 @@ fn no_se_despliega_con_un_minimo_menor_al_piso() {
     let emisor = Address::generate(&env);
     let sac = env.register_stellar_asset_contract_v2(emisor);
     env.register(GarantiaContract, (sac.address(), 1u64));
+}
+
+#[test]
+fn una_propuesta_de_salida_vieja_no_se_puede_confirmar() {
+    let t = setup();
+    let id = activa(&t);
+    // El inquilino propone irse en el mes 2 y el dueño no contesta.
+    t.c.registrar_salida(&id, &t.inquilino, &h(&t.env, 3));
+    // Meses después el dueño intenta confirmarla: venció.
+    avanzar(&t, 240 * 24 * HORA);
+    assert_eq!(
+        t.c.try_confirmar_salida(&id, &t.dueno, &h(&t.env, 3)),
+        Err(Ok(Error::PropuestaVencida))
+    );
+    assert_eq!(t.c.obtener(&id).estado, Estado::Activa);
+    // Una propuesta nueva sí se puede confirmar.
+    t.c.registrar_salida(&id, &t.inquilino, &h(&t.env, 4));
+    t.c.confirmar_salida(&id, &t.dueno, &h(&t.env, 4));
+    assert_eq!(t.c.obtener(&id).estado, Estado::EnSalida);
+}
+
+#[test]
+fn la_vigencia_de_una_propuesta_es_el_plazo_de_respuesta() {
+    let t = setup();
+    let id = activa(&t);
+    t.c.registrar_salida(&id, &t.inquilino, &h(&t.env, 3));
+    // Justo en el borde todavía vale; un segundo después, no.
+    avanzar(&t, plazos().respuesta);
+    let id2 = activa(&t);
+    t.c.registrar_salida(&id2, &t.inquilino, &h(&t.env, 3));
+    t.c.confirmar_salida(&id, &t.dueno, &h(&t.env, 3));
+    avanzar(&t, plazos().respuesta + 1);
+    assert_eq!(
+        t.c.try_confirmar_salida(&id2, &t.dueno, &h(&t.env, 3)),
+        Err(Ok(Error::PropuestaVencida))
+    );
+}
+
+#[test]
+fn una_prorroga_vieja_no_se_puede_aceptar() {
+    let t = setup();
+    let id = activa(&t);
+    let nuevo = FIN + 365 * 24 * HORA;
+    t.c.proponer_prorroga(&id, &t.dueno, &nuevo);
+    avanzar(&t, 8 * 24 * HORA);
+    assert_eq!(
+        t.c.try_aceptar_prorroga(&id, &t.inquilino, &nuevo),
+        Err(Ok(Error::PropuestaVencida))
+    );
+    assert_eq!(t.c.obtener(&id).terminos.fin_contrato, FIN);
+}
+
+#[test]
+fn una_oferta_del_dueno_abre_la_disputa() {
+    let t = setup();
+    let id = en_salida(&t);
+    t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, 1_000 * SOL)]);
+    // El dueño ofrece la mitad mientras corre el plazo del inquilino.
+    t.c.proponer_acuerdo(&id, &t.dueno, &(500 * SOL), &h(&t.env, 6));
+    assert_eq!(t.c.obtener(&id).estado, Estado::EnDisputa);
+    // Vencido el plazo de respuesta, el dueño ya no puede cobrar todo.
+    avanzar(&t, plazos().respuesta + 1);
+    assert_eq!(
+        t.c.try_ejecutar_reclamo_firme(&id),
+        Err(Ok(Error::EstadoInvalido))
+    );
+    // El inquilino todavía puede aceptar la oferta.
+    t.c.aceptar_acuerdo(&id, &t.inquilino, &(500 * SOL), &h(&t.env, 6));
+    cerrada_cuadra(&t, id);
+    assert_eq!(t.pen.balance(&t.dueno), 500 * SOL);
+}
+
+#[test]
+fn nadie_propone_un_acuerdo_con_el_plazo_de_respuesta_vencido() {
+    let t = setup();
+    let id = en_salida(&t);
+    t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, 1_000 * SOL)]);
+    avanzar(&t, plazos().respuesta + 1);
+    assert_eq!(
+        t.c.try_proponer_acuerdo(&id, &t.dueno, &(500 * SOL), &h(&t.env, 6)),
+        Err(Ok(Error::FueraDePlazo))
+    );
+    t.c.ejecutar_reclamo_firme(&id);
+    cerrada_cuadra(&t, id);
+}
+
+#[test]
+fn no_se_crea_con_hashes_vacios() {
+    let t = setup();
+    let mut sin_contrato = terminos(&t, MONTO);
+    sin_contrato.hash_contrato = BytesN::from_array(&t.env, &[0; 32]);
+    assert_eq!(
+        t.c.try_crear(&t.dueno, &sin_contrato),
+        Err(Ok(Error::HashVacio))
+    );
+    let mut sin_acta = terminos(&t, MONTO);
+    sin_acta.acta_entrada = BytesN::from_array(&t.env, &[0; 32]);
+    assert_eq!(t.c.try_crear(&t.dueno, &sin_acta), Err(Ok(Error::HashVacio)));
+}
+
+#[test]
+fn los_bordes_de_cada_plazo() {
+    let t = setup();
+    // Ventana de reclamo: en el último segundo se puede reclamar y no
+    // devolver; un segundo después, al revés.
+    let id = en_salida(&t);
+    avanzar(&t, plazos().reclamo);
+    assert_eq!(
+        t.c.try_devolver_sin_reclamo(&id),
+        Err(Ok(Error::TodaviaEnPlazo))
+    );
+    t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, 100 * SOL)]);
+
+    // Plazo de respuesta: en el borde se puede disputar y no ejecutar.
+    avanzar(&t, plazos().respuesta);
+    assert_eq!(
+        t.c.try_ejecutar_reclamo_firme(&id),
+        Err(Ok(Error::TodaviaEnPlazo))
+    );
+    t.c.disputar(&id);
+
+    // Plazo del árbitro: en el borde puede laudar; después, no.
+    avanzar(&t, plazos().arbitro);
+    assert_eq!(t.c.try_liquidar_sin_laudo(&id), Err(Ok(Error::TodaviaEnPlazo)));
+    avanzar(&t, 1);
+    assert_eq!(
+        t.c.try_laudar(&id, &SOL, &h(&t.env, 5)),
+        Err(Ok(Error::FueraDePlazo))
+    );
+    t.c.liquidar_sin_laudo(&id);
+    cerrada_cuadra(&t, id);
+}
+
+#[test]
+fn si_ninguna_parte_puede_recibir_todo_queda_retenido() {
+    let t = setup();
+    StellarAssetClient::new(&t.env, &t.pen.address).mint(&t.dueno, &1);
+    t.sac.issuer().set_flag(IssuerFlags::RevocableFlag);
+    let admin = StellarAssetClient::new(&t.env, &t.pen.address);
+    let id = en_salida(&t);
+    t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, 1_000 * SOL)]);
+    t.c.disputar(&id);
+    admin.set_authorized(&t.dueno, &false);
+    admin.set_authorized(&t.inquilino, &false);
+    t.c.laudar(&id, &(400 * SOL), &h(&t.env, 5));
+    cerrada_cuadra(&t, id);
+    assert_eq!(t.c.retirable(&t.dueno), 400 * SOL);
+    assert_eq!(t.c.retirable(&t.inquilino), 600 * SOL);
+    assert_eq!(t.pen.balance(&t.c.address), 1_000 * SOL);
+}
+
+#[test]
+fn lo_retenido_se_puede_cobrar_en_otra_cuenta() {
+    let t = setup();
+    t.sac.issuer().set_flag(IssuerFlags::RevocableFlag);
+    let admin = StellarAssetClient::new(&t.env, &t.pen.address);
+    let id = en_salida(&t);
+    admin.set_authorized(&t.inquilino, &false);
+    t.c.dar_conformidad(&id);
+    // La cuenta original sigue congelada: cobra en otra cuenta suya.
+    let nueva = Address::generate(&t.env);
+    assert_eq!(t.c.retirar(&t.inquilino, &nueva), MONTO);
+    assert_eq!(t.pen.balance(&nueva), MONTO);
+    assert_eq!(t.c.retirable(&t.inquilino), 0);
+    assert_eq!(t.pen.balance(&t.c.address), 0);
+    // Y se puede renovar el almacenamiento de lo retenido.
+    admin.set_authorized(&t.inquilino, &true);
+    let id2 = en_salida(&t);
+    admin.set_authorized(&t.inquilino, &false);
+    t.c.dar_conformidad(&id2);
+    t.c.extender_historial(&t.inquilino);
+    assert_eq!(t.c.retirable(&t.inquilino), MONTO);
+}
+
+#[test]
+#[should_panic]
+fn no_se_despliega_con_un_minimo_mayor_al_tope() {
+    let env = Env::default();
+    let emisor = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(emisor);
+    env.register(GarantiaContract, (sac.address(), MAX_PLAZO + 1));
+}
+
+#[test]
+fn el_cierre_publica_montos_y_huella() {
+    use soroban_sdk::Event as _;
+    let t = setup();
+    let id = en_salida(&t);
+    t.c.reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, 1_000 * SOL)]);
+    t.c.disputar(&id);
+    t.c.laudar(&id, &(300 * SOL), &h(&t.env, 5));
+    let ev = t.env.events().all().filter_by_contract(&t.c.address);
+    let esperado = Cerrada {
+        id,
+        motivo: Motivo::Laudo,
+        al_dueno: 300 * SOL,
+        al_inquilino: 700 * SOL,
+        hash: Some(h(&t.env, 5)),
+    };
+    assert!(ev.events().contains(&esperado.to_xdr(&t.env, &t.c.address)));
 }
