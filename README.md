@@ -10,9 +10,10 @@
 ![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet-0b6b4c)
 ![Soroban](https://img.shields.io/badge/Soroban-SDK%2030-1f2937)
 ![Pruebas](https://img.shields.io/badge/pruebas-32-0b6b4c)
+[![Build verificado](https://img.shields.io/badge/build-verificado%20SEP--55-0b6b4c)](https://lab.stellar.org/r/testnet/contract/CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-6b7280)](LICENSE)
 
-[Abrir la app](https://fidedigno-codember.vercel.app) · [Ver el contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW) · [Evidencia paso a paso](docs/evidencia/GARANTIA-TESTNET.md)
+[Abrir la app](https://fidedigno-codember.vercel.app) · [Conocer el proyecto](docs/PROYECTO.md) · [Ver el contrato en Testnet](https://stellar.expert/explorer/testnet/contract/CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR) · [Evidencia paso a paso](docs/evidencia/GARANTIA-TESTNET.md)
 
 *Stellar Codember Perú 2026 · PEN de prueba en Testnet*
 
@@ -219,6 +220,7 @@ Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
 - **Token fijo.** `__constructor(token)` lo deja grabado y `TokenNoPermitido` rechaza cualquier otro.
 - **Almacenamiento con vida larga.** Cada escritura extiende el TTL y `extender` lo renueva sin firma, útil en contratos de dos años.
 - **Salida por defecto en cada estado.** El silencio nunca congela el dinero.
+- **Build verificable.** Rust 1.99.1 y Stellar CLI 30.0.1 fijos, compilación atestada en GitHub Actions (`.github/workflows/release.yml`) y el mismo hash en local, en el release y en la red.
 
 ### Decisiones de la web
 
@@ -235,7 +237,7 @@ Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
 | Pruebas automáticas | 32 en verde (31 del contrato y una de la canilla) |
 | CI en GitHub Actions | `cargo test` más tipos y build de la web en cada push |
 | Testnet | Tres casos completos con 21 transacciones, todas exitosas y enlazadas en la evidencia |
-| Código desplegado | El wasm en la red tiene el hash `e2127028…5c98`, igual al que produce `bash scripts/contratos.sh build` |
+| Código desplegado | **Build verificado (SEP-55).** GitHub Actions compila el contrato, publica el [release v0.1.0](https://github.com/jfacundoayala/fidedigno/releases/tag/v0.1.0) y firma una atestación de origen. El wasm desplegado (`4c5613eb…e374`) es ese mismo archivo y [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR) lo marca como "Verified Build". Compilado en local con `scripts/contratos.sh` da idéntico hash |
 | Lighthouse en celular | Rendimiento 93, accesibilidad 100, buenas prácticas 100, SEO 100 |
 | Revisiones | Revisión interna del contrato y de la web, más análisis con Devin, Stellar Raven y Lighthouse. Lo encontrado se corrigió o figura en las limitaciones. No reemplaza una auditoría externa |
 
@@ -243,7 +245,7 @@ Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
 
 | Qué | ID |
 |---|---|
-| **Contrato de la garantía** | [`CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW`](https://stellar.expert/explorer/testnet/contract/CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW) |
+| **Contrato de la garantía** | [`CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR`](https://stellar.expert/explorer/testnet/contract/CA6TVDNF33U7BFLZWQNEFLJXAPBQ7HZWVTSDDBPYXBWWAIVNK7YEJLWR) |
 | SAC del PEN de prueba | [`CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ`](https://stellar.expert/explorer/testnet/contract/CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ) |
 | Canilla de PEN de prueba | [`CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD`](https://stellar.expert/explorer/testnet/contract/CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD) |
 | Emisor del PEN de prueba | [`GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF`](https://stellar.expert/explorer/testnet/account/GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF) |
