@@ -77,7 +77,7 @@ export function iniciarBilleteras(contenedor: HTMLElement): void {
   void kit()
     .then((k) => k.createButton(contenedor))
     .catch(() => {
-      contenedor.textContent = "No se pudieron cargar las billeteras. Recargá la página.";
+      contenedor.textContent = "No se pudieron cargar las billeteras. Recarga la página.";
     });
 }
 
@@ -168,7 +168,7 @@ export interface Historial {
 const ERRORES: Record<number, string> = {
   1: "El monto no es válido.",
   2: "La garantía no puede superar 3 rentas.",
-  3: "El dueño, el inquilino y el árbitro tienen que ser cuentas distintas.",
+  3: "El dueño, el inquilino y el árbitro deben ser cuentas distintas.",
   4: "Un plazo no es válido.",
   5: "No existe una garantía con ese número.",
   6: "Esa acción no corresponde al estado actual de la garantía.",
@@ -176,18 +176,18 @@ const ERRORES: Record<number, string> = {
   8: "Tu cuenta no es parte de esta garantía.",
   9: "El plazo ya venció.",
   10: "Todavía no venció el plazo.",
-  11: "El reclamo tiene que tener entre 1 y 10 rubros.",
+  11: "El reclamo debe incluir entre 1 y 10 rubros.",
   12: "Cada rubro necesita una prueba.",
   13: "El reclamo supera la garantía.",
   14: "El laudo no puede superar lo reclamado.",
   15: "No hay un acuerdo propuesto.",
-  16: "El acuerdo lo tiene que aceptar la otra parte.",
+  16: "Esta propuesta la tiene que aceptar la otra parte.",
   17: "Falta el archivo (hash vacío).",
   18: "No hay una salida propuesta para confirmar.",
-  19: "La fecha de fin del contrato no es válida (tiene que ser futura, posterior a la actual y de hasta 5 años).",
+  19: "La fecha de fin del contrato no es válida (debe ser una fecha futura, de hasta 5 años desde hoy).",
   20: "No hay una prórroga propuesta.",
-  21: "La otra parte cambió la propuesta: recargá y revisala antes de firmar.",
-  22: "Los términos cambiaron: revisalos antes de depositar.",
+  21: "La otra parte cambió la propuesta. Recarga la página y revísala antes de firmar.",
+  22: "Los términos cambiaron. Revísalos antes de depositar.",
   23: "Este contrato solo acepta el PEN configurado.",
 };
 
@@ -261,7 +261,7 @@ export async function leer<T>(metodo: string, args?: Record<string, unknown>): P
 
 /** Llama al contrato firmando con la billetera conectada. */
 export async function escribir<T>(metodo: string, args?: Record<string, unknown>): Promise<T> {
-  if (!address) throw new Error("Conectá una billetera primero.");
+  if (!address) throw new Error("Conecta una billetera primero.");
   const c = await cliente(idGarantia());
   const fn = c[metodo];
   if (!fn) throw new Error(`El contrato no tiene ${metodo}`);
@@ -299,7 +299,7 @@ export async function saldoPen(a: string): Promise<bigint | undefined> {
 
 /** Agrega la línea de confianza del PEN (una firma, paga quien la pide). */
 export async function agregarPen(): Promise<void> {
-  if (!address) throw new Error("Conectá una billetera primero.");
+  if (!address) throw new Error("Conecta una billetera primero.");
   const { BASE_FEE, Operation, TransactionBuilder } = await sdk();
   const h = await horizon();
   const acc = await h.loadAccount(address);
@@ -311,9 +311,9 @@ export async function agregarPen(): Promise<void> {
   await h.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, NETWORK));
 }
 
-/** Pide 10.000 PEN de prueba a la canilla. */
+/** Pide 10,000 PEN de prueba a la canilla. */
 export async function pedirPen(): Promise<void> {
-  if (!address) throw new Error("Conectá una billetera primero.");
+  if (!address) throw new Error("Conecta una billetera primero.");
   if (!CONFIG.canilla) throw new Error("La app no está bien configurada.");
   const c = await cliente(CONFIG.canilla);
   const tx = await c["pedir"]!({ a: address });
@@ -326,10 +326,10 @@ export async function sha256(datos: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", datos as BufferSource));
 }
 
-/** Hash de uno o más archivos: SHA-256 de los SHA-256 de cada archivo, ordenados por nombre. */
+/** Hash de uno o más archivos: SHA-256 de los SHA-256 de cada archivo, ordenados por hash. */
 export async function hashArchivos(archivos: FileList | File[]): Promise<Uint8Array> {
   const lista = [...archivos];
-  if (lista.length === 0) throw new Error("Elegí al menos un archivo.");
+  if (lista.length === 0) throw new Error("Elige al menos un archivo.");
   // Se ordena por el hash de cada archivo, no por el nombre: así da lo mismo
   // si el navegador renombra un archivo al bajarlo (por ejemplo, "acta (1).json").
   const partes = (await Promise.all(lista.map(async (f) => sha256(new Uint8Array(await f.arrayBuffer()))))).sort(
@@ -346,18 +346,23 @@ export function hex(b: Uint8Array): string {
 
 /** "1234.5" → 12345000000n (7 decimales). */
 export function aUnidades(soles: string): bigint {
-  const limpio = soles.replace(/\s/g, "").replace(",", ".");
-  if (!/^\d+(\.\d{1,7})?$/.test(limpio)) throw new Error(`Monto inválido: ${soles}`);
+  // En Perú se escribe S/ 3,356.50. La coma separa miles y el punto, decimales.
+  const sinSimbolos = soles.replace(/[\sS\/]/g, "");
+  // La coma solo se acepta como separador de miles (grupos de 3). "3356,50" se rechaza.
+  if (!/^(\d{1,3}(,\d{3})+|\d+)(\.\d{1,7})?$/.test(sinSimbolos)) {
+    throw new Error(`Monto inválido (${soles}). Escríbelo como 3,356.50 o 3356.50.`);
+  }
+  const limpio = sinSimbolos.replace(/,/g, "");
   const [ent, dec = ""] = limpio.split(".");
   return BigInt(ent!) * UNIDAD + BigInt(dec.padEnd(7, "0"));
 }
 
-/** 67120000000n → "S/ 6.712,00" (con BigInt, sin pasar por Number). */
+/** 67120000000n → "S/ 6,712.00" (con BigInt, sin pasar por Number). */
 export function soles(u: bigint): string {
   const neg = u < 0n;
   const a = neg ? -u : u;
   const centavos = (a + UNIDAD / 200n) / (UNIDAD / 100n); // redondea al centavo
-  const ent = (centavos / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const ent = (centavos / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const dec = (centavos % 100n).toString().padStart(2, "0");
-  return `${neg ? "-" : ""}S/ ${ent},${dec}`;
+  return `${neg ? "-" : ""}S/ ${ent}.${dec}`;
 }

@@ -1000,7 +1000,8 @@ footer p {
     padding: 1.15rem;
   }
   .red {
-    display: none;
+    font-size: 0.68rem;
+    padding: 0.15rem 0.45rem;
   }
   .hero-visual {
     min-height: 0;

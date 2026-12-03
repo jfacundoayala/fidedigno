@@ -90,7 +90,7 @@ function revelar(): void {
 function contar(): void {
   const els = document.querySelectorAll<HTMLElement>("[data-contar]");
   const formato = (v: number, decimales: number) =>
-    v.toLocaleString("es-AR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
+    v.toLocaleString("es-PE", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
   const obs = new IntersectionObserver(
     (entradas) => {
       for (const e of entradas) {
