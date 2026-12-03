@@ -21,8 +21,26 @@ Revisamos cómo se custodian las garantías de alquiler en otros países y qué 
 
 - Las tarifas de Inquilinos Morosos SAC.
 - Un proyecto en Stellar de alquiler en soles.
-- Datos del Bono de Arrendamiento regular del MVCS (solo apareció el bono de emergencia de S/ 500 mensuales).
 - Cifras de México, Colombia o Chile que agregaran algo nuevo.
+
+### Proyectos parecidos en Stellar
+
+Lo consultamos con Stellar Raven (Stellarlight y las entregas de hackatones en DoraHacks) el 3/12/2026.
+
+| Proyecto | Qué hace | Diferencia con Fidedigno |
+|---|---|---|
+| **Blendlord** y **Pledge** (HackMeridian 2026) | Depósitos de alquiler en USDC que generan rendimiento en Blend | Dólares y rendimiento. No traen reglas de alquiler peruano ni devolución por silencio |
+| **SafeTrust** (Stellar Hacks Real-World ZK) | Escrow P2P para hoteles, alquileres vacacionales y depósitos | Escrow general, sin rubros ni tope |
+| **BeTrustless** (Stellar PULSO) | Depósitos de garantía de BeTrusty sobre Trustless Work | Usa la infraestructura genérica de Trustless Work |
+| **AlquilaChain** (Ideatón Stellar Chile) | Idea para el mercado inmobiliario de Latinoamérica | Quedó en idea |
+| **Mica** (México, SCF) | Póliza de protección de renta | Protege al propietario y no custodia el depósito |
+
+Ninguno trabaja en soles ni escribe en el contrato reglas de una ley de alquiler.
+
+### El sol en Stellar hoy
+
+El PEN de Anclap (`anclap.com`) lo tienen **41,435 cuentas** y circulan unos **48,300 soles**, según Stellarlight al 3/12/2026. La red ya da acceso a soles digitales, solo que todavía nadie los usa para el alquiler.
+- Datos del Bono de Arrendamiento regular del MVCS (solo apareció el bono de emergencia de S/ 500 mensuales).
 
 ## 2. Cómo se tradujo al producto
 

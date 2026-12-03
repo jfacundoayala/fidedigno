@@ -71,7 +71,7 @@ Ninguna de estas reglas la inventamos. Vienen de normas que ya funcionan en Vict
 
 - **El Perú está discutiendo el tema.** El dictamen del proyecto de ley 4962 se aprobó en la Comisión de Justicia el 17/4/2026. Propone límites a la garantía, pero todavía no es ley y no dice cómo hacerlos cumplir.
 - **El mundo ya se movió.** Victoria exige desde el 13/10/2026 que todo reclamo sobre la garantía venga con pruebas que no contradigan el acta de entrada. Es exactamente lo que nuestro contrato impone.
-- **El sol digital ya existe.** En Stellar opera un PEN respaldado en soles, con depósito y retiro bancario, lo que permite custodiar en moneda local sin exponer a nadie a la volatilidad.
+- **El sol digital ya existe.** En Stellar opera el PEN de Anclap, respaldado en soles y con depósito y retiro bancario. Ya lo tienen 41,435 cuentas (Stellarlight, 3/12/2026), así que se puede custodiar en moneda local sin exponer a nadie a la volatilidad.
 - **La morosidad sube.** Con tres de cada diez inquilinos atrasados, los propietarios buscan protección y hoy solo encuentran servicios de reporte.
 
 ## Por qué nosotros
@@ -174,17 +174,20 @@ Cada estado tiene una salida por defecto. Nadie puede trabar el dinero quedándo
 - **Almacenamiento duradero.** Cualquiera puede renovar el almacenamiento de una garantía de largo plazo.
 - **Plazo mínimo por despliegue.** El constructor fija un piso para cada ventana. En Testnet son dos minutos para la demo y en mainnet serían 72 horas, así nadie arma una garantía con un plazo de respuesta imposible.
 - **Huella del cierre.** El laudo o el acta de conciliación quedan fuera de la cadena, pero su SHA-256 queda en la garantía y en el evento `Cerrada`.
-- **Cobro sin bloqueos.** Si un pago del cierre no puede llegar, ese monto queda a nombre de su dueño y sale con `retirar`. Una cuenta con problemas no frena a la otra.
+- **Propuestas con vencimiento.** Una salida o una prórroga propuesta vence si la otra parte no la acepta a tiempo, así nadie confirma meses después un acta vieja.
+- **Negociar no cuesta el plazo.** Cualquier oferta de acuerdo durante el plazo de respuesta abre la disputa, venga de quien venga.
+- **Cobro sin bloqueos.** Si un pago del cierre no puede llegar, ese monto queda a nombre de su dueño y sale con `retirar`, incluso hacia otra cuenta de la misma persona. Una cuenta con problemas no frena a la otra.
 - **Build reproducible y verificable.** El contrato se compila en GitHub Actions con una atestación de origen, y el wasm desplegado coincide con ese build.
 
 ### Calidad
 
 | Qué | Resultado |
 |---|---|
-| Pruebas automáticas | 40 en verde, incluidos los intentos de abuso y las invariantes de saldo |
+| Pruebas automáticas | 51 en verde, incluidos los bordes de cada plazo, los intentos de abuso y las invariantes de saldo |
 | Integración continua | Pruebas del contrato y build de la web en cada cambio |
 | Testnet | Tres casos completos (laudo, devolución automática y acuerdo) con cada transacción enlazada |
 | Build verificado | Stellar Lab confirma que el wasm desplegado coincide con la compilación atestada por GitHub Actions (SEP-55) |
+| Auditorías con herramientas | Devin revisó contrato, web, workflows y documentos sin encontrar fallas críticas. Sus hallazgos se corrigieron en la versión 0.3.0. Stellar Raven evaluó la propuesta y su integración con Stellar |
 | Web en celular (Lighthouse) | Rendimiento 93, accesibilidad 100, buenas prácticas 100 y SEO 100 |
 
 Los identificadores, las transacciones y la verificación del código están en el [README](../README.md) y en la [evidencia en Testnet](evidencia/GARANTIA-TESTNET.md).
