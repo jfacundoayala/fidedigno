@@ -6,16 +6,21 @@
 //! - El dueño crea la garantía y firma el acta de entrada (su hash). El
 //!   monto no puede superar 3 rentas.
 //! - El inquilino confirma la misma acta y deposita.
-//! - Al devolver el inmueble, cualquiera de los dos registra el acta de
-//!   salida y empieza la ventana de reclamo.
+//! - La salida (acta de salida) abre la ventana de reclamo. Antes del fin
+//!   del contrato necesita las dos firmas: una parte la propone y la otra la
+//!   confirma. Así nadie puede "terminar" el alquiler a espaldas del otro.
+//!   Desde el fin del contrato alcanza con una. La prórroga también necesita
+//!   las dos firmas.
 //! - Si el dueño da conformidad, o si nadie reclama en la ventana, todo
 //!   vuelve al inquilino.
-//! - El dueño solo puede reclamar por renta impaga, servicios o daños, con
-//!   una prueba por rubro. Lo no reclamado vuelve al inquilino en el acto.
+//! - El dueño solo puede reclamar por renta impaga, servicios, daños o
+//!   limpieza, con una prueba por rubro. Lo no reclamado vuelve al inquilino en el acto.
 //! - El inquilino acepta o disputa. Si calla, el reclamo queda firme.
 //! - Una disputa se cierra por acuerdo de las dos partes o por el laudo del
 //!   árbitro (entre 0 y lo reclamado). Si el árbitro no decide en su plazo,
 //!   todo vuelve al inquilino.
+//! - Cada cierre suma al historial público de las dos cuentas: una
+//!   reputación de alquiler portátil y verificable, sin datos personales.
 
 #![no_std]
 
@@ -32,6 +37,8 @@ pub const MAX_RUBROS: u32 = 10;
 pub const MAX_PLAZO: u64 = 365 * 24 * 60 * 60;
 /// Tope de la garantía, en rentas.
 pub const MAX_RENTAS: i128 = 3;
+/// Tope de la duración del contrato (o de una prórroga) desde hoy: 5 años.
+pub const MAX_DURACION: u64 = 5 * 365 * 24 * 60 * 60;
 
 const DIA_EN_LEDGERS: u32 = 17_280;
 const TTL_UMBRAL: u32 = 30 * DIA_EN_LEDGERS;
@@ -42,6 +49,9 @@ enum DataKey {
     Contador,
     Garantia(u64),
     Acuerdo(u64),
+    SalidaPropuesta(u64),
+    Prorroga(u64),
+    Historial(Address),
 }
 
 #[contracttype]
@@ -104,7 +114,8 @@ pub struct Terminos {
     pub token: Address,
     pub renta: i128,
     pub monto: i128,
-    /// Fin del contrato de alquiler (segundos Unix). Es informativo.
+    /// Fin del contrato de alquiler (segundos Unix). Antes de esta fecha,
+    /// la salida necesita la firma de las dos partes.
     pub fin_contrato: u64,
     pub plazos: Plazos,
     /// Hash del contrato de alquiler (el PDF queda fuera de la cadena).
@@ -120,6 +131,38 @@ pub struct Acuerdo {
     pub al_dueno: i128,
     /// Hash del acta de conciliación o del documento del acuerdo.
     pub hash: BytesN<32>,
+}
+
+/// Salida anticipada propuesta por una parte, que la otra tiene que confirmar.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SalidaPropuesta {
+    pub propone: Address,
+    pub acta: BytesN<32>,
+}
+
+/// Prórroga del contrato propuesta por una parte.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Prorroga {
+    pub propone: Address,
+    pub nuevo_fin: u64,
+}
+
+/// Historial público de una cuenta. Solo cuenta garantías cerradas.
+#[contracttype]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Historial {
+    /// Garantías cerradas como inquilino.
+    pub como_inquilino: u32,
+    /// De esas, cuántas volvieron completas (sin ningún descuento).
+    pub devueltas_completas: u32,
+    /// Garantías cerradas como dueño.
+    pub como_dueno: u32,
+    /// De esas, en cuántas el dueño reclamó algo.
+    pub con_reclamo: u32,
+    /// Garantías cerradas que pasaron por una disputa (con cualquier rol).
+    pub disputas: u32,
 }
 
 #[contracttype]
@@ -161,6 +204,9 @@ pub enum Error {
     SinAcuerdo = 15,
     MismaParte = 16,
     HashVacio = 17,
+    SinSalidaPropuesta = 18,
+    FinInvalido = 19,
+    SinProrroga = 20,
 }
 
 #[contractevent]
@@ -185,6 +231,28 @@ pub struct Salida {
     pub id: u64,
     pub acta: BytesN<32>,
     pub por: Address,
+}
+
+#[contractevent]
+pub struct SalidaPropuestaEv {
+    #[topic]
+    pub id: u64,
+    pub propone: Address,
+}
+
+#[contractevent]
+pub struct ProrrogaPropuesta {
+    #[topic]
+    pub id: u64,
+    pub propone: Address,
+    pub nuevo_fin: u64,
+}
+
+#[contractevent]
+pub struct Prorrogada {
+    #[topic]
+    pub id: u64,
+    pub nuevo_fin: u64,
 }
 
 #[contractevent]
@@ -240,7 +308,7 @@ impl GarantiaContract {
     /// El dueño crea la garantía y firma el acta de entrada. Devuelve el id.
     pub fn crear(env: Env, dueno: Address, terminos: Terminos) -> Result<u64, Error> {
         dueno.require_auth();
-        validar_terminos(&dueno, &terminos)?;
+        validar_terminos(&env, &dueno, &terminos)?;
 
         let id: u64 = env
             .storage()
@@ -315,8 +383,9 @@ impl GarantiaContract {
         Ok(())
     }
 
-    /// El dueño o el inquilino registran el acta de salida. Empieza la
-    /// ventana de reclamo.
+    /// Una parte registra el acta de salida. Desde el fin del contrato, la
+    /// salida queda hecha y empieza la ventana de reclamo. Antes, queda como
+    /// propuesta y la otra parte tiene que confirmarla con `confirmar_salida`.
     pub fn registrar_salida(
         env: Env,
         id: u64,
@@ -329,15 +398,86 @@ impl GarantiaContract {
         exigir(&g, Estado::Activa)?;
         no_vacio(&env, &acta_salida)?;
 
-        g.acta_salida = Some(acta_salida.clone());
-        g.salida_en = env.ledger().timestamp();
-        g.estado = Estado::EnSalida;
-        guardar(&env, id, &g);
+        if env.ledger().timestamp() >= g.terminos.fin_contrato {
+            salir(&env, id, &mut g, por, acta_salida);
+        } else {
+            let key = DataKey::SalidaPropuesta(id);
+            env.storage().persistent().set(
+                &key,
+                &SalidaPropuesta {
+                    propone: por.clone(),
+                    acta: acta_salida,
+                },
+            );
+            env.storage()
+                .persistent()
+                .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+            SalidaPropuestaEv { id, propone: por }.publish(&env);
+        }
+        Ok(())
+    }
 
-        Salida {
+    /// La otra parte confirma la salida anticipada (y firma la misma acta).
+    pub fn confirmar_salida(env: Env, id: u64, por: Address) -> Result<(), Error> {
+        let mut g = cargar(&env, id)?;
+        por.require_auth();
+        exigir_parte(&g, &por)?;
+        exigir(&g, Estado::Activa)?;
+        let p = Self::salida_propuesta(env.clone(), id)?;
+        if p.propone == por {
+            return Err(Error::MismaParte);
+        }
+        salir(&env, id, &mut g, p.propone, p.acta);
+        Ok(())
+    }
+
+    /// Una parte propone extender el contrato (renovación).
+    pub fn proponer_prorroga(env: Env, id: u64, por: Address, nuevo_fin: u64) -> Result<(), Error> {
+        let g = cargar(&env, id)?;
+        por.require_auth();
+        exigir_parte(&g, &por)?;
+        exigir(&g, Estado::Activa)?;
+        if nuevo_fin <= g.terminos.fin_contrato
+            || nuevo_fin > env.ledger().timestamp().saturating_add(MAX_DURACION)
+        {
+            return Err(Error::FinInvalido);
+        }
+        let key = DataKey::Prorroga(id);
+        env.storage().persistent().set(
+            &key,
+            &Prorroga {
+                propone: por.clone(),
+                nuevo_fin,
+            },
+        );
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+        ProrrogaPropuesta {
             id,
-            acta: acta_salida,
-            por,
+            propone: por,
+            nuevo_fin,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// La otra parte acepta la prórroga: cambia el fin del contrato.
+    pub fn aceptar_prorroga(env: Env, id: u64, por: Address) -> Result<(), Error> {
+        let mut g = cargar(&env, id)?;
+        por.require_auth();
+        exigir_parte(&g, &por)?;
+        exigir(&g, Estado::Activa)?;
+        let p = Self::prorroga(env.clone(), id)?;
+        if p.propone == por {
+            return Err(Error::MismaParte);
+        }
+        g.terminos.fin_contrato = p.nuevo_fin;
+        guardar(&env, id, &g);
+        env.storage().persistent().remove(&DataKey::Prorroga(id));
+        Prorrogada {
+            id,
+            nuevo_fin: p.nuevo_fin,
         }
         .publish(&env);
         Ok(())
@@ -549,6 +689,31 @@ impl GarantiaContract {
             .ok_or(Error::SinAcuerdo)
     }
 
+    /// La salida anticipada propuesta y todavía no confirmada, si hay una.
+    pub fn salida_propuesta(env: Env, id: u64) -> Result<SalidaPropuesta, Error> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::SalidaPropuesta(id))
+            .ok_or(Error::SinSalidaPropuesta)
+    }
+
+    /// La prórroga propuesta y todavía no aceptada, si hay una.
+    pub fn prorroga(env: Env, id: u64) -> Result<Prorroga, Error> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Prorroga(id))
+            .ok_or(Error::SinProrroga)
+    }
+
+    /// Historial público de una cuenta: garantías cerradas como inquilino y
+    /// como dueño, devueltas completas, reclamos y disputas.
+    pub fn historial(env: Env, cuenta: Address) -> Historial {
+        env.storage()
+            .persistent()
+            .get(&DataKey::Historial(cuenta))
+            .unwrap_or_default()
+    }
+
     /// Cantidad de garantías creadas (los ids van de 1 a este número).
     pub fn total(env: Env) -> u64 {
         env.storage()
@@ -558,7 +723,7 @@ impl GarantiaContract {
     }
 }
 
-fn validar_terminos(dueno: &Address, t: &Terminos) -> Result<(), Error> {
+fn validar_terminos(env: &Env, dueno: &Address, t: &Terminos) -> Result<(), Error> {
     if t.renta <= 0 || t.monto <= 0 {
         return Err(Error::MontoInvalido);
     }
@@ -577,7 +742,55 @@ fn validar_terminos(dueno: &Address, t: &Terminos) -> Result<(), Error> {
             return Err(Error::PlazoInvalido);
         }
     }
+    let ahora = env.ledger().timestamp();
+    if t.fin_contrato <= ahora || t.fin_contrato > ahora.saturating_add(MAX_DURACION) {
+        return Err(Error::FinInvalido);
+    }
     Ok(())
+}
+
+/// La salida queda hecha: empieza la ventana de reclamo.
+fn salir(env: &Env, id: u64, g: &mut Garantia, por: Address, acta: BytesN<32>) {
+    g.acta_salida = Some(acta.clone());
+    g.salida_en = env.ledger().timestamp();
+    g.estado = Estado::EnSalida;
+    guardar(env, id, g);
+    env.storage().persistent().remove(&DataKey::SalidaPropuesta(id));
+    env.storage().persistent().remove(&DataKey::Prorroga(id));
+    Salida { id, acta, por }.publish(env);
+}
+
+/// Suma una garantía cerrada al historial de las dos cuentas.
+fn anotar_historial(env: &Env, g: &Garantia) {
+    let disputa = g.disputa_en > 0;
+
+    let key = DataKey::Historial(g.terminos.inquilino.clone());
+    let mut h: Historial = env.storage().persistent().get(&key).unwrap_or_default();
+    h.como_inquilino += 1;
+    if g.pagado_dueno == 0 {
+        h.devueltas_completas += 1;
+    }
+    if disputa {
+        h.disputas += 1;
+    }
+    env.storage().persistent().set(&key, &h);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
+
+    let key = DataKey::Historial(g.dueno.clone());
+    let mut h: Historial = env.storage().persistent().get(&key).unwrap_or_default();
+    h.como_dueno += 1;
+    if g.reclamado > 0 {
+        h.con_reclamo += 1;
+    }
+    if disputa {
+        h.disputas += 1;
+    }
+    env.storage().persistent().set(&key, &h);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_UMBRAL, env.storage().max_ttl());
 }
 
 fn cero(env: &Env) -> BytesN<32> {
@@ -648,6 +861,7 @@ fn cerrar(env: &Env, id: u64, g: &mut Garantia, al_dueno: i128, motivo: Motivo) 
     g.estado = Estado::Cerrada;
     guardar(env, id, g);
     borrar_acuerdo(env, id);
+    anotar_historial(env, g);
 
     let dueno = g.dueno.clone();
     let inquilino = g.terminos.inquilino.clone();

@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
-# Despliega la garantía en Stellar Testnet y recorre un caso completo:
-# crear, depositar, salida, reclamo parcial, disputa y laudo.
+# Despliega la garantía en Stellar Testnet y recorre dos casos:
+#  1. crear, depositar, salida anticipada con las dos firmas, reclamo con
+#     prueba (daños, limpieza y servicios), disputa y laudo;
+#  2. "vuelve sola": nadie reclama y, vencida la ventana, un tercero
+#     devuelve el 100% al inquilino.
+# Al final muestra el historial verificable del inquilino y del dueño.
 #
 # Uso: bash scripts/contratos.sh script scripts/garantia-testnet.sh
 # Requiere haber corrido antes: bash scripts/contratos.sh build
@@ -40,9 +44,14 @@ PEN_SAC=$(stellar contract id asset --asset "$PEN" --network "$RED")
 echo "PEN SAC: $PEN_SAC"
 
 paso "Canilla de PEN de prueba (queda como admin del SAC)"
-CANILLA=$(stellar contract deploy --wasm wasm/fidedigno_pen_prueba.wasm --source-account gt-emisor --network "$RED" -- --token "$PEN_SAC")
+ADMIN=$(invocar "$PEN_SAC" gt-emisor admin | tr -d '"')
+if [ "$ADMIN" = "$EMISOR" ]; then
+  CANILLA=$(stellar contract deploy --wasm wasm/fidedigno_pen_prueba.wasm --source-account gt-emisor --network "$RED" -- --token "$PEN_SAC")
+  invocar "$PEN_SAC" gt-emisor set_admin --new_admin "$CANILLA"
+else
+  CANILLA="$ADMIN"   # ya hay una canilla de un despliegue anterior: se reutiliza
+fi
 echo "canilla: $CANILLA"
-invocar "$PEN_SAC" gt-emisor set_admin --new_admin "$CANILLA"
 
 paso "Contrato de garantía"
 GARANTIA=$(stellar contract deploy --wasm wasm/fidedigno_garantia.wasm --source-account gt-dueno --network "$RED")
@@ -66,8 +75,9 @@ echo "garantía N.º $ID"
 paso "El inquilino confirma el acta y deposita"
 invocar "$GARANTIA" gt-inquilino depositar --id "$ID" --acta_entrada "$ACTA_ENTRADA"
 
-paso "El inquilino registra la salida"
+paso "Salida anticipada: el inquilino la propone y el dueño la confirma (antes del fin hacen falta las dos firmas)"
 invocar "$GARANTIA" gt-inquilino registrar_salida --id "$ID" --por "$INQUILINO" --acta_salida "$(hash "acta de salida de prueba")"
+invocar "$GARANTIA" gt-dueno confirmar_salida --id "$ID" --por "$DUENO"
 
 paso "El dueño reclama S/ 620 (daños, limpieza y servicios), con prueba en cada rubro: el resto vuelve en el acto"
 RUBROS=$(cat <<EOF
@@ -80,8 +90,23 @@ paso "El inquilino disputa y el árbitro decide S/ 300 para el dueño"
 invocar "$GARANTIA" gt-inquilino disputar --id "$ID"
 invocar "$GARANTIA" gt-arbitro laudar --id "$ID" --al_dueno "$((300 * SOL))" --hash_laudo "$(hash "laudo de prueba")"
 
-paso "Estado final"
+paso "Estado final del caso 1"
 invocar "$GARANTIA" gt-dueno obtener --id "$ID"
+
+paso "Caso 2: la garantía vuelve sola"
+ID2=$(invocar "$GARANTIA" gt-dueno crear --dueno "$DUENO" --terminos "$TERMINOS" | tr -d '"')
+echo "garantía N.º $ID2"
+invocar "$GARANTIA" gt-inquilino depositar --id "$ID2" --acta_entrada "$ACTA_ENTRADA"
+invocar "$GARANTIA" gt-inquilino registrar_salida --id "$ID2" --por "$INQUILINO" --acta_salida "$(hash "acta de salida 2")"
+invocar "$GARANTIA" gt-dueno confirmar_salida --id "$ID2" --por "$DUENO"
+echo "El dueño no reclama. Esperando que venza la ventana de $PLAZO segundos…"
+sleep $((PLAZO + 15))
+paso "Un tercero (el emisor) ejecuta la devolución: el 100% vuelve al inquilino"
+invocar "$GARANTIA" gt-emisor devolver_sin_reclamo --id "$ID2"
+
+paso "Historial verificable"
+invocar "$GARANTIA" gt-emisor historial --cuenta "$INQUILINO"
+invocar "$GARANTIA" gt-emisor historial --cuenta "$DUENO"
 
 cat > garantia-web/.env <<EOF
 VITE_GARANTIA_ID=$GARANTIA

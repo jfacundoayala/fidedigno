@@ -67,18 +67,27 @@ fn terminos(t: &T, monto: i128) -> Terminos {
         token: t.pen.address.clone(),
         renta: RENTA,
         monto,
-        fin_contrato: INICIO + 365 * 24 * HORA,
+        fin_contrato: FIN,
         plazos: plazos(),
         hash_contrato: h(&t.env, 1),
         acta_entrada: h(&t.env, 2),
     }
 }
 
-/// Crea, deposita y registra la salida. Devuelve el id.
-fn en_salida(t: &T) -> u64 {
+const FIN: u64 = INICIO + 365 * 24 * HORA;
+
+/// Crea y deposita. Devuelve el id.
+fn activa(t: &T) -> u64 {
     let id = t.c.crear(&t.dueno, &terminos(t, MONTO));
     t.c.depositar(&id, &h(&t.env, 2));
+    id
+}
+
+/// Crea, deposita y hace la salida anticipada con las dos firmas.
+fn en_salida(t: &T) -> u64 {
+    let id = activa(t);
     t.c.registrar_salida(&id, &t.inquilino, &h(&t.env, 3));
+    t.c.confirmar_salida(&id, &t.dueno);
     id
 }
 
@@ -414,4 +423,115 @@ fn las_firmas_son_de_quien_corresponde() {
     assert_eq!(t.env.auths()[0].0, t.inquilino);
     t.c.laudar(&id, &0, &h(&t.env, 5));
     assert_eq!(t.env.auths()[0].0, t.arbitro);
+}
+
+#[test]
+fn crear_rechaza_un_fin_de_contrato_invalido() {
+    let t = setup();
+    let mut malo = terminos(&t, MONTO);
+    malo.fin_contrato = INICIO;
+    assert_eq!(t.c.try_crear(&t.dueno, &malo), Err(Ok(Error::FinInvalido)));
+    malo.fin_contrato = INICIO + MAX_DURACION + 1;
+    assert_eq!(t.c.try_crear(&t.dueno, &malo), Err(Ok(Error::FinInvalido)));
+}
+
+#[test]
+fn el_dueno_no_puede_terminar_el_alquiler_solo() {
+    let t = setup();
+    let id = activa(&t);
+    // Antes del fin, la salida del dueño queda solo como propuesta.
+    t.c.registrar_salida(&id, &t.dueno, &h(&t.env, 3));
+    assert_eq!(t.c.obtener(&id).estado, Estado::Activa);
+    assert_eq!(t.c.salida_propuesta(&id).propone, t.dueno);
+    avanzar(&t, 30 * 24 * HORA);
+    // No puede reclamar ni confirmarse a sí mismo.
+    assert_eq!(
+        t.c.try_reclamar(&id, &vec![&t.env, rubro(&t, Concepto::Danos, MONTO)]),
+        Err(Ok(Error::EstadoInvalido))
+    );
+    assert_eq!(
+        t.c.try_confirmar_salida(&id, &t.dueno),
+        Err(Ok(Error::MismaParte))
+    );
+    assert_eq!(t.pen.balance(&t.c.address), MONTO);
+}
+
+#[test]
+fn el_inquilino_tampoco_puede_irse_solo_antes_del_fin() {
+    let t = setup();
+    let id = activa(&t);
+    t.c.registrar_salida(&id, &t.inquilino, &h(&t.env, 3));
+    avanzar(&t, 72 * HORA + 1);
+    // Sin la confirmación del dueño no corre ninguna ventana.
+    assert_eq!(
+        t.c.try_devolver_sin_reclamo(&id),
+        Err(Ok(Error::EstadoInvalido))
+    );
+    t.c.confirmar_salida(&id, &t.dueno);
+    let g = t.c.obtener(&id);
+    assert_eq!(g.estado, Estado::EnSalida);
+    assert_eq!(g.acta_salida, Some(h(&t.env, 3)));
+    assert_eq!(
+        t.c.try_salida_propuesta(&id),
+        Err(Ok(Error::SinSalidaPropuesta))
+    );
+}
+
+#[test]
+fn desde_el_fin_del_contrato_alcanza_una_firma() {
+    let t = setup();
+    let id = activa(&t);
+    assert_eq!(
+        t.c.try_confirmar_salida(&id, &t.dueno),
+        Err(Ok(Error::SinSalidaPropuesta))
+    );
+    t.env.ledger().with_mut(|l| l.timestamp = FIN);
+    t.c.registrar_salida(&id, &t.dueno, &h(&t.env, 3));
+    assert_eq!(t.c.obtener(&id).estado, Estado::EnSalida);
+}
+
+#[test]
+fn la_prorroga_necesita_las_dos_firmas() {
+    let t = setup();
+    let id = activa(&t);
+    let nuevo = FIN + 365 * 24 * HORA;
+    assert_eq!(
+        t.c.try_proponer_prorroga(&id, &t.dueno, &FIN),
+        Err(Ok(Error::FinInvalido))
+    );
+    assert_eq!(t.c.try_aceptar_prorroga(&id, &t.inquilino), Err(Ok(Error::SinProrroga)));
+    t.c.proponer_prorroga(&id, &t.dueno, &nuevo);
+    assert_eq!(
+        t.c.try_aceptar_prorroga(&id, &t.dueno),
+        Err(Ok(Error::MismaParte))
+    );
+    t.c.aceptar_prorroga(&id, &t.inquilino);
+    assert_eq!(t.c.obtener(&id).terminos.fin_contrato, nuevo);
+    // Pasado el fin original, el dueño solo ya no alcanza: el contrato sigue.
+    t.env.ledger().with_mut(|l| l.timestamp = FIN + 1);
+    t.c.registrar_salida(&id, &t.dueno, &h(&t.env, 3));
+    assert_eq!(t.c.obtener(&id).estado, Estado::Activa);
+}
+
+#[test]
+fn el_historial_registra_cada_cierre() {
+    let t = setup();
+    let a = en_salida(&t);
+    t.c.dar_conformidad(&a);
+    let b = en_salida(&t);
+    t.c.reclamar(&b, &vec![&t.env, rubro(&t, Concepto::Danos, 100 * SOL)]);
+    t.c.disputar(&b);
+    t.c.laudar(&b, &(50 * SOL), &h(&t.env, 5));
+
+    let hi = t.c.historial(&t.inquilino);
+    assert_eq!(hi.como_inquilino, 2);
+    assert_eq!(hi.devueltas_completas, 1);
+    assert_eq!(hi.disputas, 1);
+    assert_eq!(hi.como_dueno, 0);
+
+    let hd = t.c.historial(&t.dueno);
+    assert_eq!(hd.como_dueno, 2);
+    assert_eq!(hd.con_reclamo, 1);
+    assert_eq!(hd.disputas, 1);
+    assert_eq!(t.c.historial(&t.arbitro), Historial::default());
 }
