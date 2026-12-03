@@ -10,8 +10,8 @@ permissions:
 
 env:
   RUST_VERSION: 1.99.1
-  CLI_VERSION: 30.0.1
-  CLI_SHA256: 48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f
+  CLI_VERSION: 28.1.0
+  CLI_SHA256: c1680deee94301d33ada7a17f98411e642a4248c727afbd2e43050d345746462
 
 jobs:
   contratos:
@@ -27,15 +27,15 @@ jobs:
           rustup default "$RUST_VERSION"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo test --locked -p fidedigno-garantia -p fidedigno-pen-prueba
-      - name: Wasm con las mismas herramientas del release
+      - name: Wasm con el mismo CLI del release oficial
         run: |
           curl -sSfL -o cli.tar.gz "https://github.com/stellar/stellar-cli/releases/download/v${CLI_VERSION}/stellar-cli-${CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
           echo "${CLI_SHA256}  cli.tar.gz" | sha256sum -c -
           sudo tar -xzf cli.tar.gz -C /usr/local/bin stellar
-          stellar contract build --package fidedigno-garantia \
+          stellar contract build --package fidedigno-garantia --optimize --out-dir out \
             --meta source_repo=github:${{ github.repository }} \
             --meta home_domain=fidedigno-codember.vercel.app
-          sha256sum target/wasm32v1-none/release/fidedigno_garantia.wasm
+          sha256sum out/fidedigno_garantia.wasm
 
   web:
     name: Web (tipos y build)

@@ -12,7 +12,8 @@
 # "fidedigno-stellar", fuera del repositorio.
 set -euo pipefail
 
-CLI_VERSION=30.0.1
+# El mismo CLI que usa el workflow oficial de stellar.expert.
+CLI_VERSION=28.1.0
 # Versión fija de Rust para que el build sea reproducible (el wasm desplegado sale de esta).
 RUST_VERSION=1.99.1
 raiz="$(pwd -W 2>/dev/null || pwd)"
@@ -22,7 +23,7 @@ docker run --rm \
   -v "${raiz}:/work" \
   -v fidedigno-cargo:/usr/local/cargo/registry \
   -v fidedigno-target:/cache \
-  -v fidedigno-bin:/opt/bin \
+  -v fidedigno-bin28:/opt/bin \
   -v fidedigno-stellar:/root/.config/stellar \
   -e CARGO_TARGET_DIR=/cache \
   -e CLI_VERSION="${CLI_VERSION}" \
@@ -45,7 +46,7 @@ docker run --rm \
         cargo test "$@" ;;
       build)
         rustup target add wasm32v1-none >/dev/null 2>&1
-        stellar contract build
+        stellar contract build --optimize
         mkdir -p wasm
         cp /cache/wasm32v1-none/release/*.wasm wasm/
         sha256sum wasm/*.wasm ;;
