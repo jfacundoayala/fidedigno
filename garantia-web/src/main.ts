@@ -26,6 +26,7 @@ import {
   type EstadoTag,
   type Garantia,
   type Rubro,
+  type Terminos,
 } from "./chain.ts";
 
 const MIN = 60n;
@@ -43,6 +44,17 @@ const ESTADOS: Record<EstadoTag, string> = {
   EnDisputa: "En disputa: decide el árbitro o un acuerdo de las partes",
   Cerrada: "Cerrada: la garantía ya se pagó",
   Cancelada: "Cancelada antes del depósito",
+};
+
+/** Nombre visible del estado (el contrato usa nombres internos). */
+const ESTADO_PILL: Record<EstadoTag, string> = {
+  Creada: "Creada",
+  Activa: "Activa",
+  EnSalida: "En salida",
+  Reclamada: "Reclamada",
+  EnDisputa: "En disputa",
+  Cerrada: "Cerrada",
+  Cancelada: "Cancelada",
 };
 
 const CONCEPTOS: Record<ConceptoTag, string> = {
@@ -112,7 +124,35 @@ function $<T extends HTMLElement>(sel: string, raiz: ParentNode = document): T {
 
 function estado(el: HTMLElement, texto: string, tipo: "ok" | "error" | "" = ""): void {
   el.textContent = texto;
-  el.className = `status ${tipo}`;
+  el.classList.add("status");
+  el.classList.remove("ok", "error");
+  if (tipo) el.classList.add(tipo);
+}
+
+/** "2026-12-31" → fin de ese día en hora local (new Date("YYYY-MM-DD") sería medianoche UTC). */
+function finDelDia(valor: string): bigint {
+  const d = new Date(valor + "T23:59:59");
+  if (Number.isNaN(d.getTime())) throw new Error("La fecha no es válida.");
+  return BigInt(Math.floor(d.getTime() / 1000));
+}
+
+/** 259200n → "3 días", 10800n → "3 horas", 180n → "3 minutos". */
+function duracion(seg: bigint): string {
+  const unidad = (n: bigint, uno: string, varios: string) => `${n} ${n === 1n ? uno : varios}`;
+  if (seg % 86_400n === 0n) return unidad(seg / 86_400n, "día", "días");
+  if (seg % 3600n === 0n) return unidad(seg / 3600n, "hora", "horas");
+  if (seg % 60n === 0n) return unidad(seg / 60n, "minuto", "minutos");
+  return unidad(seg, "segundo", "segundos");
+}
+
+/** "2 rentas" si es entero; si no, con coma ("1,5 rentas"). */
+function rentas(monto: bigint, renta: bigint): string {
+  if (renta <= 0n) return "—";
+  if (monto % renta === 0n) {
+    const n = monto / renta;
+    return `${n} ${n === 1n ? "renta" : "rentas"}`;
+  }
+  return `${(Number((monto * 10n) / renta) / 10).toFixed(1).replace(".", ",")} rentas`;
 }
 
 function esc(s: string): string {
@@ -123,14 +163,32 @@ function corta(a: string): string {
   return `${a.slice(0, 5)}…${a.slice(-4)}`;
 }
 
-/** Corre una acción con un mensaje de estado y maneja el error. */
-async function accion(el: HTMLElement, texto: string, fn: () => Promise<void>): Promise<void> {
+/**
+ * Corre una acción con un mensaje de estado y maneja el error.
+ * Deshabilita `bloquear` mientras se firma y envía, para evitar el doble envío.
+ * Si `fn` devuelve un texto, se muestra en lugar del "Listo" genérico.
+ */
+async function accion(
+  el: HTMLElement,
+  texto: string,
+  fn: () => Promise<string | void>,
+  bloquear: HTMLElement[] = [],
+): Promise<void> {
+  const prev = bloquear.map((b) => b.hasAttribute("disabled"));
+  const poner = (v: boolean) =>
+    bloquear.forEach((b, i) => {
+      if (v) b.setAttribute("disabled", "");
+      else if (!prev[i]) b.removeAttribute("disabled");
+    });
+  poner(true);
   estado(el, `${texto}… Revisá tu billetera.`);
   try {
-    await fn();
-    estado(el, "Listo.", "ok");
+    const msg = await fn();
+    estado(el, msg || "Listo, quedó confirmado en la red.", "ok");
   } catch (e) {
     estado(el, mensajeDeError(e), "error");
+  } finally {
+    poner(false);
   }
 }
 
@@ -148,25 +206,30 @@ async function mostrarCuenta(a: string | undefined): Promise<void> {
     const s = await saldoPen(a);
     estado(el, `Cuenta ${corta(a)} · ${s === undefined ? "todavía sin PEN" : soles(s)}`, "ok");
   } catch {
-    estado(el, `Cuenta ${corta(a)} · no encontrada en Testnet (fondeala con Friendbot).`, "error");
+    estado(el, `Cuenta ${corta(a)} · no encontrada en Testnet (cargale fondos de prueba gratis con Friendbot).`, "error");
   }
   if (idActual) void cargar(idActual);
 }
 alCambiarCuenta((a) => void mostrarCuenta(a));
 void mostrarCuenta(undefined);
 
-$("#btn-trust").addEventListener("click", () =>
-  accion($("#pen-estado"), "Agregando PEN", async () => {
-    await agregarPen();
-    await mostrarCuenta(cuenta());
-  }),
-);
-$("#btn-canilla").addEventListener("click", () =>
-  accion($("#pen-estado"), "Pidiendo PEN de prueba", async () => {
-    await pedirPen();
-    await mostrarCuenta(cuenta());
-  }),
-);
+for (const [id, texto, fn] of [
+  ["#btn-trust", "Habilitando soles de prueba", agregarPen],
+  ["#btn-canilla", "Pidiendo soles de prueba", pedirPen],
+] as const) {
+  const b = $<HTMLButtonElement>(id);
+  b.addEventListener("click", () =>
+    accion(
+      $("#pen-estado"),
+      texto,
+      async () => {
+        await fn();
+        await mostrarCuenta(cuenta());
+      },
+      [b],
+    ),
+  );
+}
 
 // ---------- Pestañas ----------
 
@@ -175,8 +238,10 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
 }
 function mostrarTab(tab: string): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
-    b.classList.toggle("activo", b.dataset.tab === tab);
-    $(`#tab-${b.dataset.tab}`).hidden = b.dataset.tab !== tab;
+    const activa = b.dataset.tab === tab;
+    b.classList.toggle("activo", activa);
+    b.setAttribute("aria-selected", String(activa));
+    $(`#tab-${b.dataset.tab}`).hidden = !activa;
   }
 }
 
@@ -191,10 +256,11 @@ $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target as HTMLFormElement);
   const el = $("#crear-estado");
+  const enviar = $<HTMLButtonElement>("#form-crear button[type=submit]");
   void accion(el, "Creando la garantía", async () => {
     const dueno = cuenta();
     if (!dueno) throw new Error("Conectá una billetera primero.");
-    if (!CONFIG.penSac) throw new Error("Falta VITE_PEN_SAC.");
+    if (!CONFIG.penSac) throw new Error("La app no está bien configurada.");
     const renta = aUnidades(String(f.get("renta")));
     const meses = BigInt(String(f.get("meses")));
     const contrato = $<HTMLInputElement>("#form-crear input[name=contrato]").files!;
@@ -209,7 +275,7 @@ $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
         token: CONFIG.penSac,
         renta,
         monto: renta * meses,
-        fin_contrato: BigInt(Math.floor(new Date(String(f.get("fin"))).getTime() / 1000)),
+        fin_contrato: finDelDia(String(f.get("fin"))),
         plazos: PLAZOS[String(f.get("plazos")) as keyof typeof PLAZOS],
         hash_contrato: Buffer.from(await hashArchivos(contrato)),
         acta_entrada: Buffer.from(await hashArchivos(acta)),
@@ -219,12 +285,8 @@ $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
     $<HTMLInputElement>("#form-buscar input[name=id]").value = String(id);
     await cargar(id);
     descargar(actaJson);
-    estado(
-      el,
-      `Garantía N.º ${id} creada. Pasale al inquilino el número, las fotos y el archivo acta-entrada.json que se acaba de bajar.`,
-      "ok",
-    );
-  });
+    return `Garantía N.º ${id} creada. Pasale al inquilino el número, las fotos y el archivo acta-entrada.json que se acaba de bajar.`;
+  }, [enviar]);
 });
 
 // ---------- Ver ----------
@@ -232,28 +294,44 @@ $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
 let idActual: bigint | undefined;
 let reloj: number | undefined;
 
+let pedido = 0; // para descartar respuestas viejas si se buscan números seguidos
+
 $<HTMLFormElement>("#form-buscar").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  const id = BigInt(String(new FormData(ev.target as HTMLFormElement).get("id")));
-  void cargar(id);
+  const el = $("#ver-estado");
+  try {
+    const valor = String(new FormData(ev.target as HTMLFormElement).get("id") ?? "").trim();
+    if (!/^\d+$/.test(valor)) throw new Error("Escribí solo el número de la garantía (por ejemplo, 1).");
+    estado($("#accion-estado"), "");
+    void cargar(BigInt(valor));
+  } catch (e) {
+    estado(el, mensajeDeError(e), "error");
+  }
 });
 
 async function cargar(id: bigint): Promise<void> {
   idActual = id;
+  const mio = ++pedido;
   const el = $("#ver-estado");
   try {
-    const g = await leer<Garantia>("obtener", { id });
     const opcional = <T,>(p: Promise<T>) => p.catch(() => undefined);
-    const [acuerdo, salida, prorroga, histInq, histDueno] = await Promise.all([
+    const [g, acuerdo, salida, prorroga] = await Promise.all([
+      leer<Garantia>("obtener", { id }),
       opcional(leer<Acuerdo>("acuerdo", { id })),
       opcional(leer<SalidaPropuesta>("salida_propuesta", { id })),
       opcional(leer<Prorroga>("prorroga", { id })),
+    ]);
+    if (mio !== pedido) return;
+    const [histInq, histDueno] = await Promise.all([
       opcional(leer<Historial>("historial", { cuenta: g.terminos.inquilino })),
       opcional(leer<Historial>("historial", { cuenta: g.dueno })),
     ]);
+    if (mio !== pedido) return;
     pintar(id, g, { acuerdo, salida, prorroga, histInq, histDueno });
     estado(el, "");
   } catch (e) {
+    if (mio !== pedido) return;
+    if (reloj) clearInterval(reloj);
     $("#detalle").innerHTML = "";
     estado(el, mensajeDeError(e), "error");
   }
@@ -310,26 +388,26 @@ function pintar(id: bigint, g: Garantia, x: Extra): void {
   if (tag === "EnDisputa") plazo = { texto: "Plazo del árbitro", desde: g.disputa_en, dur: t.plazos.arbitro };
 
   const rubros = g.rubros
-    .map((r: Rubro) => `<li>${CONCEPTOS[r.concepto.tag]}: ${soles(r.monto)} <code title="hash de la prueba">${hex(r.prueba).slice(0, 12)}…</code></li>`)
+    .map((r: Rubro) => `<li>${CONCEPTOS[r.concepto.tag]}: ${soles(r.monto)} <code title="huella de la prueba">${hex(r.prueba).slice(0, 12)}…</code></li>`)
     .join("");
 
   $("#detalle").innerHTML = `
     <article class="card">
-      <h3>Garantía N.º ${id} <span class="pill">${esc(tag)}</span></h3>
+      <h3>Garantía N.º ${id} <span class="pill">${ESTADO_PILL[tag]}</span></h3>
       <p><strong>${ESTADOS[tag]}</strong></p>
       ${plazo ? `<p class="reloj" id="reloj">${plazo.texto}: …</p>` : ""}
       <dl>
         <dt>Fin del contrato</dt><dd>${fecha(t.fin_contrato)}</dd>
-        <dt>Monto</dt><dd>${soles(t.monto)} (${(Number(t.monto) / Number(t.renta)).toFixed(1)} rentas de ${soles(t.renta)})</dd>
+        <dt>Monto</dt><dd>${soles(t.monto)} (${rentas(t.monto, t.renta)} de ${soles(t.renta)})</dd>
         <dt>Guardado hoy</dt><dd>${soles(g.saldo)}</dd>
         <dt>Pagado al dueño</dt><dd>${soles(g.pagado_dueno)}</dd>
         <dt>Devuelto al inquilino</dt><dd>${soles(g.devuelto_inquilino)}</dd>
         <dt>Dueño</dt><dd><code>${corta(g.dueno)}</code></dd>
         <dt>Inquilino</dt><dd><code>${corta(t.inquilino)}</code></dd>
         <dt>Árbitro</dt><dd><code>${corta(t.arbitro)}</code></dd>
-        <dt>Contrato (hash)</dt><dd><code>${hex(t.hash_contrato).slice(0, 16)}…</code></dd>
-        <dt>Acta de entrada</dt><dd><code>${hex(t.acta_entrada).slice(0, 16)}…</code></dd>
-        ${g.acta_salida ? `<dt>Acta de salida</dt><dd><code>${hex(g.acta_salida).slice(0, 16)}…</code></dd>` : ""}
+        <dt>Huella del contrato</dt><dd><code>${hex(t.hash_contrato).slice(0, 16)}…</code></dd>
+        <dt>Huella del acta de entrada</dt><dd><code>${hex(t.acta_entrada).slice(0, 16)}…</code></dd>
+        ${g.acta_salida ? `<dt>Huella del acta de salida</dt><dd><code>${hex(g.acta_salida).slice(0, 16)}…</code></dd>` : ""}
       </dl>
       ${rubros ? `<p><strong>Reclamo (${soles(g.reclamado)}):</strong></p><ul>${rubros}</ul>` : ""}
       ${x.salida ? `<p class="aviso">Salida anticipada propuesta por ${x.salida.propone === g.dueno ? "el dueño" : "el inquilino"}. Falta que la otra parte la confirme: hasta entonces no corre ninguna ventana.</p>` : ""}
@@ -344,19 +422,28 @@ function pintar(id: bigint, g: Garantia, x: Extra): void {
       ${acuerdo ? `<p class="aviso">Acuerdo propuesto por ${acuerdo.propone === g.dueno ? "el dueño" : "el inquilino"}: ${soles(acuerdo.al_dueno)} al dueño, el resto al inquilino.</p>` : ""}
       <p class="muted">Estás viendo como <strong>${rol}</strong>.</p>
       <div id="acciones"></div>
-      <p id="accion-estado" class="status" role="status"></p>
     </article>`;
 
   if (reloj) clearInterval(reloj);
   if (plazo) {
     const p = plazo;
+    // Si el plazo vence mientras la página está abierta, se recarga una sola vez
+    // para que aparezcan las acciones nuevas.
+    let corriendo = vence(p.desde, p.dur).falta > 0;
     const tick = () => {
       const v = vence(p.desde, p.dur);
       const r = document.getElementById("reloj");
       if (r) r.textContent = `${p.texto}: ${cuentaRegresiva(v.falta)} (vence ${v.fecha.toLocaleString("es-PE")})`;
+      if (v.falta <= 0) {
+        clearInterval(reloj);
+        if (corriendo) {
+          corriendo = false;
+          void cargar(id);
+        }
+      }
     };
     tick();
-    reloj = window.setInterval(tick, 1000);
+    if (corriendo) reloj = window.setInterval(tick, 1000);
   }
 
   acciones(id, g, x, { soyDueno, soyInquilino, soyArbitro });
@@ -372,6 +459,7 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
   const { acuerdo } = x;
   const cont = $("#acciones");
   const st = () => $("#accion-estado");
+  const ocupar = () => [...cont.querySelectorAll<HTMLElement>("button")];
   const t = g.terminos;
   const tag = g.estado.tag;
   const ahora = BigInt(Math.floor(Date.now() / 1000));
@@ -383,10 +471,15 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
     b.textContent = texto;
     if (clase) b.className = clase;
     b.addEventListener("click", () =>
-      accion(st(), texto, async () => {
-        await fn();
-        await cargar(id);
-      }),
+      accion(
+        st(),
+        texto,
+        async () => {
+          await fn();
+          await cargar(id);
+        },
+        ocupar(),
+      ),
     );
     cont.append(b);
   };
@@ -395,6 +488,7 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
     l.className = "file";
     l.textContent = texto;
     const i = document.createElement("input");
+    i.setAttribute("aria-label", texto);
     i.type = "file";
     i.multiple = multiple;
     l.append(i);
@@ -404,9 +498,15 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
   const hashDe = async (i: HTMLInputElement) => Buffer.from(await hashArchivos(i.files ?? []));
 
   if (tag === "Creada" && r.soyInquilino) {
+    cont.append(resumenTerminos(t));
     const acta = archivo("Las mismas fotos del acta de entrada y el archivo acta-entrada.json que te pasó el dueño");
     boton("Confirmar acta y depositar", async () => {
-      await escribir("depositar", { id, acta_entrada: await hashDe(acta) });
+      const hash = await hashDe(acta);
+      if (hex(hash) !== hex(t.acta_entrada)) {
+        throw new Error("El acta no coincide con la que firmó el dueño. Usá las mismas fotos y el mismo acta-entrada.json.");
+      }
+      // Se firman los términos completos, tal cual están en la cadena.
+      await escribir("depositar", { id, terminos: t });
     });
   }
   if (tag === "Creada" && r.soyDueno) {
@@ -437,12 +537,16 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
       nota.textContent = `Antes del fin del contrato (${fecha(t.fin_contrato)}) la salida necesita las dos firmas: así nadie puede terminar el alquiler a espaldas del otro.`;
       cont.append(nota);
     }
-    if (x.salida && x.salida.propone !== yo) {
-      boton("Confirmar la salida y firmar la misma acta", () => escribir("confirmar_salida", { id, por: yo }));
+    const sal = x.salida;
+    if (sal && sal.propone !== yo) {
+      boton("Confirmar la salida y firmar la misma acta", () =>
+        escribir("confirmar_salida", { id, por: yo, acta: sal.acta }),
+      );
     }
-    if (x.prorroga && x.prorroga.propone !== yo) {
-      boton(`Aceptar la prórroga hasta el ${fecha(x.prorroga.nuevo_fin)}`, () =>
-        escribir("aceptar_prorroga", { id, por: yo }),
+    const pror = x.prorroga;
+    if (pror && pror.propone !== yo) {
+      boton(`Aceptar la prórroga hasta el ${fecha(pror.nuevo_fin)}`, () =>
+        escribir("aceptar_prorroga", { id, por: yo, nuevo_fin: pror.nuevo_fin }),
       );
     }
     const pro = document.createElement("details");
@@ -456,8 +560,7 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
       "Proponer prórroga",
       async () => {
         if (!nuevoFin.value) throw new Error("Elegí la nueva fecha de fin.");
-        const nuevo = BigInt(Math.floor(new Date(nuevoFin.value).getTime() / 1000));
-        await escribir("proponer_prorroga", { id, por: yo, nuevo_fin: nuevo });
+        await escribir("proponer_prorroga", { id, por: yo, nuevo_fin: finDelDia(nuevoFin.value) });
       },
       "secondary",
     );
@@ -484,6 +587,7 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
       const monto = document.createElement("input");
       monto.placeholder = `Monto al dueño (S/, máximo ${soles(g.reclamado)})`;
       monto.inputMode = "decimal";
+      monto.setAttribute("aria-label", "Monto al dueño en soles");
       cont.append(monto);
       const laudo = archivo("Laudo firmado (PDF)", false);
       boton("Emitir laudo", async () => {
@@ -494,13 +598,16 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
   }
   if ((tag === "Reclamada" || tag === "EnDisputa") && (r.soyDueno || r.soyInquilino)) {
     if (acuerdo && acuerdo.propone !== yo) {
-      boton(`Aceptar el acuerdo (${soles(acuerdo.al_dueno)} al dueño)`, () => escribir("aceptar_acuerdo", { id, por: yo }));
+      boton(`Aceptar el acuerdo (${soles(acuerdo.al_dueno)} al dueño)`, () =>
+        escribir("aceptar_acuerdo", { id, por: yo, al_dueno: acuerdo.al_dueno, hash: acuerdo.hash }),
+      );
     }
     const det = document.createElement("details");
     det.innerHTML = `<summary>Proponer un acuerdo (por ejemplo, lo firmado en la conciliación gratuita del MINJUS)</summary>`;
     const monto = document.createElement("input");
     monto.placeholder = `Monto al dueño (S/, máximo ${soles(g.saldo)})`;
     monto.inputMode = "decimal";
+    monto.setAttribute("aria-label", "Monto al dueño en soles");
     det.append(monto);
     cont.append(det);
     const doc = archivo("Acta de conciliación o documento del acuerdo", false);
@@ -512,6 +619,29 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
   if (!cont.children.length && tag !== "Cerrada" && tag !== "Cancelada") {
     cont.innerHTML = `<p class="muted">No hay acciones para tu cuenta en este momento.</p>`;
   }
+  if (tag !== "Cerrada" && tag !== "Cancelada") {
+    boton("Renovar almacenamiento en la red", () => escribir("extender", { id }), "secondary renovar");
+  }
+}
+
+/** Lo que firma el inquilino al depositar, en palabras. */
+function resumenTerminos(t: Terminos): HTMLElement {
+  const div = document.createElement("div");
+  div.className = "terminos";
+  const corto = [t.plazos.reclamo, t.plazos.respuesta, t.plazos.arbitro].some((x) => x < 48n * 3600n);
+  div.innerHTML = `
+    <p><strong>Antes de depositar, revisá lo que firmás:</strong></p>
+    <dl>
+      <dt>Monto a depositar</dt><dd>${soles(t.monto)}</dd>
+      <dt>Renta mensual</dt><dd>${soles(t.renta)}</dd>
+      <dt>Fin del contrato</dt><dd>${fecha(t.fin_contrato)}</dd>
+      <dt>Plazo del dueño para reclamar</dt><dd>${duracion(t.plazos.reclamo)}</dd>
+      <dt>Plazo del inquilino para responder</dt><dd>${duracion(t.plazos.respuesta)}</dd>
+      <dt>Plazo del árbitro para decidir</dt><dd>${duracion(t.plazos.arbitro)}</dd>
+      <dt>Cuenta del árbitro</dt><dd><code>${esc(t.arbitro)}</code></dd>
+    </dl>
+    ${corto ? `<p class="aviso">Ojo: hay plazos de menos de 48 horas. Solo tiene sentido en una demo.</p>` : ""}`;
+  return div;
 }
 
 function formReclamo(cont: HTMLElement, id: bigint, g: Garantia): void {
@@ -521,7 +651,7 @@ function formReclamo(cont: HTMLElement, id: bigint, g: Garantia): void {
     <p class="muted">Lo que no reclames vuelve al inquilino en el acto.</p>
     <p class="aviso"><strong>El desgaste normal por uso no se cobra.</strong> Daños y limpieza se comparan con el acta de entrada: la prueba (fotos, boletas, presupuestos) no puede contradecirla.</p>
     <div class="rubros"></div>
-    <button type="button" class="secondary" data-mas>+ Agregar rubro</button>
+    <button type="button" class="secondary" data-mas>+ Agregar otro concepto</button>
     <button type="button" data-enviar>Firmar y reclamar</button>`;
   cont.append(det);
   const lista = $(".rubros", det);
@@ -529,14 +659,15 @@ function formReclamo(cont: HTMLElement, id: bigint, g: Garantia): void {
     const fila = document.createElement("div");
     fila.className = "rubro";
     fila.innerHTML = `
-      <select>${Object.entries(CONCEPTOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-      <input inputmode="decimal" placeholder="Monto S/" />
-      <input type="file" multiple title="Prueba" />`;
+      <select aria-label="Concepto">${Object.entries(CONCEPTOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+      <input inputmode="decimal" placeholder="Monto S/" aria-label="Monto en soles" />
+      <input type="file" multiple title="Prueba" aria-label="Prueba (fotos, boletas o presupuestos)" />`;
     lista.append(fila);
   };
   agregar();
   $("[data-mas]", det).addEventListener("click", agregar);
-  $("[data-enviar]", det).addEventListener("click", () =>
+  const enviar = $<HTMLButtonElement>("[data-enviar]", det);
+  enviar.addEventListener("click", () =>
     accion($("#accion-estado"), "Reclamando", async () => {
       const rubros = [];
       for (const fila of lista.querySelectorAll<HTMLElement>(".rubro")) {
@@ -553,7 +684,7 @@ function formReclamo(cont: HTMLElement, id: bigint, g: Garantia): void {
       if (total > g.saldo) throw new Error(`El reclamo (${soles(total)}) supera la garantía (${soles(g.saldo)}).`);
       await escribir("reclamar", { id, rubros });
       await cargar(id);
-    }),
+    }, [...cont.querySelectorAll<HTMLElement>("button")]),
   );
 }
 
@@ -568,5 +699,14 @@ const CLAUSULA = `CLÁUSULA ARBITRAL Y DE GARANTÍA
 3. Las partes designan como cuenta del árbitro en el contrato de Stellar a: [cuenta G...]. El laudo se ejecutará en dicho contrato.`;
 
 $("#clausula").textContent = CLAUSULA;
-$("#btn-copiar").addEventListener("click", () => void navigator.clipboard.writeText(CLAUSULA));
+$("#btn-copiar").addEventListener("click", async () => {
+  const el = $("#copiado");
+  try {
+    await navigator.clipboard.writeText(CLAUSULA);
+    estado(el, "Copiado", "ok");
+    window.setTimeout(() => estado(el, ""), 2500);
+  } catch {
+    estado(el, "No se pudo copiar. Seleccioná el texto y copialo a mano.", "error");
+  }
+});
 

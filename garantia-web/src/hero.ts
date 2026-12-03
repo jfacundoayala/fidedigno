@@ -4,6 +4,11 @@
 
 const sinMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Estado del botón "Pausar animación": frena el ciclo de la tarjeta y las animaciones CSS. */
+let pausado = false;
+let reanudarCiclo: (() => void) | undefined;
+let timerCiclo: number | undefined;
+
 /** La tarjeta de ejemplo: marca los pasos uno por uno y vuelve a empezar. */
 function animarMock(): void {
   const pasos = [...document.querySelectorAll<HTMLLIElement>("#mock-pasos li")];
@@ -34,12 +39,28 @@ function animarMock(): void {
   const duraciones = [1200, 1400, 2600, 3200, 2600];
   let n = 0;
   const siguiente = () => {
+    if (pausado) return;
     pintar(n);
     const espera = duraciones[n] ?? 1500;
     n = n >= pasos.length ? 0 : n + 1;
-    window.setTimeout(siguiente, espera);
+    timerCiclo = window.setTimeout(siguiente, espera);
   };
+  reanudarCiclo = siguiente;
   siguiente();
+}
+
+/** Botón para pausar la animación de la portada (accesibilidad). */
+function pausar(): void {
+  const boton = document.querySelector<HTMLButtonElement>("#btn-pausar");
+  const visual = document.querySelector<HTMLElement>(".hero-visual");
+  if (!boton || !visual) return;
+  boton.addEventListener("click", () => {
+    pausado = !pausado;
+    boton.setAttribute("aria-pressed", String(pausado));
+    visual.classList.toggle("pausado", pausado);
+    if (pausado) window.clearTimeout(timerCiclo);
+    else reanudarCiclo?.();
+  });
 }
 
 /** Aparición suave de los bloques al entrar en pantalla. */
@@ -114,6 +135,7 @@ function botones(): void {
 }
 
 animarMock();
+pausar();
 revelar();
 contar();
 botones();

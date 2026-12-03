@@ -1,27 +1,22 @@
 // Conexión con Stellar Testnet: billeteras (Stellar Wallets Kit), cliente del
 // contrato de garantía, línea de confianza del PEN y canilla de prueba.
 
-import { StellarWalletsKit } from "@creit.tech/stellar-wallets-kit/sdk";
-import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
-import { KitEventType, Networks as KitNetworks, SwkAppLightTheme } from "@creit.tech/stellar-wallets-kit/types";
-import {
-  Asset,
-  BASE_FEE,
-  Horizon,
-  Networks,
-  Operation,
-  TransactionBuilder,
-  contract,
-} from "@stellar/stellar-sdk";
+// El kit de billeteras y el SDK de Stellar se cargan con import() dinámico:
+// así la portada pinta sin esperar a bajar ese código.
 
-export const NETWORK = Networks.TESTNET;
+import type { Asset, Horizon, contract } from "@stellar/stellar-sdk";
+
+const sdk = () => import("@stellar/stellar-sdk");
+
+/** Passphrase de Testnet (igual a Networks.TESTNET del SDK). */
+export const NETWORK = "Test SDF Network ; September 2015";
 export const RPC_URL = "https://soroban-testnet.stellar.org";
 const HORIZON_URL = "https://horizon-testnet.stellar.org";
 
 const env = import.meta.env;
 /** Despliegue público en Testnet (ver docs/evidencia/GARANTIA-TESTNET.md). Se puede cambiar con un .env. */
 const TESTNET = {
-  garantia: "CBCM35I5KHBO5QJNWQVAHCULVOCO6XIAGV4LVIC2A3MTNY7KBS2OF2K5",
+  garantia: "CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW",
   canilla: "CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD",
   penSac: "CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ",
   penEmisor: "GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF",
@@ -39,7 +34,13 @@ export const UNIDAD = 10_000_000n;
 let address: string | undefined;
 const listeners: ((a: string | undefined) => void)[] = [];
 
-export function iniciarBilleteras(contenedor: HTMLElement): void {
+async function cargarKit() {
+  const [{ StellarWalletsKit }, { defaultModules }, { KitEventType, Networks: KitNetworks, SwkAppLightTheme }] =
+    await Promise.all([
+      import("@creit.tech/stellar-wallets-kit/sdk"),
+      import("@creit.tech/stellar-wallets-kit/modules/utils"),
+      import("@creit.tech/stellar-wallets-kit/types"),
+    ]);
   StellarWalletsKit.init({
     modules: defaultModules(),
     network: KitNetworks.TESTNET,
@@ -60,7 +61,24 @@ export function iniciarBilleteras(contenedor: HTMLElement): void {
     address = undefined;
     listeners.forEach((l) => l(address));
   });
-  void StellarWalletsKit.createButton(contenedor);
+  return StellarWalletsKit;
+}
+
+let kitPromesa: ReturnType<typeof cargarKit> | undefined;
+function kit(): ReturnType<typeof cargarKit> {
+  kitPromesa ??= cargarKit().catch((e) => {
+    kitPromesa = undefined; // permite reintentar
+    throw e;
+  });
+  return kitPromesa;
+}
+
+export function iniciarBilleteras(contenedor: HTMLElement): void {
+  void kit()
+    .then((k) => k.createButton(contenedor))
+    .catch(() => {
+      contenedor.textContent = "No se pudieron cargar las billeteras. Recargá la página.";
+    });
 }
 
 export function alCambiarCuenta(fn: (a: string | undefined) => void): void {
@@ -71,8 +89,10 @@ export function cuenta(): string | undefined {
   return address;
 }
 
-function firmar(xdr: string): Promise<{ signedTxXdr: string; signerAddress?: string }> {
-  return StellarWalletsKit.signTransaction(xdr, { networkPassphrase: NETWORK, address });
+/** Firma con la cuenta que está conectada AHORA (no la que había al crear el cliente). */
+async function firmar(xdr: string): Promise<{ signedTxXdr: string; signerAddress?: string }> {
+  const k = await kit();
+  return k.signTransaction(xdr, { networkPassphrase: NETWORK, address });
 }
 
 // ---------- Contrato de garantía ----------
@@ -166,10 +186,18 @@ const ERRORES: Record<number, string> = {
   18: "No hay una salida propuesta para confirmar.",
   19: "La fecha de fin del contrato no es válida (tiene que ser futura, posterior a la actual y de hasta 5 años).",
   20: "No hay una prórroga propuesta.",
+  21: "La otra parte cambió la propuesta: recargá y revisala antes de firmar.",
+  22: "Los términos cambiaron: revisalos antes de depositar.",
+  23: "Este contrato solo acepta el PEN configurado.",
 };
 
 export function mensajeDeError(e: unknown): string {
-  const texto = e instanceof Error ? e.message : String(e);
+  const texto =
+    e instanceof Error
+      ? e.message
+      : e && typeof e === "object" && "message" in e && typeof (e as { message: unknown }).message === "string"
+        ? (e as { message: string }).message
+        : String(e);
   const m = texto.match(/Error\(Contract, #(\d+)\)/);
   if (m) return ERRORES[Number(m[1])] ?? texto;
   if (/User declined|rejected/i.test(texto)) return "Cancelaste la firma en la billetera.";
@@ -195,18 +223,30 @@ function abrir<T>(r: unknown): T {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Cliente = contract.Client & Record<string, (args?: any) => Promise<contract.AssembledTransaction<unknown>>>;
 
+// Bajar el wasm para leer el spec es lo caro: se hace una sola vez por contrato.
+const base = new Map<string, Promise<contract.Client>>();
+
 async function cliente(id: string): Promise<Cliente> {
-  return (await contract.Client.from({
-    contractId: id,
-    networkPassphrase: NETWORK,
-    rpcUrl: RPC_URL,
-    publicKey: address,
-    signTransaction: firmar,
-  })) as Cliente;
+  let p = base.get(id);
+  if (!p) {
+    p = sdk()
+      .then(({ contract: c }) =>
+        c.Client.from({ contractId: id, networkPassphrase: NETWORK, rpcUrl: RPC_URL, signTransaction: firmar }),
+      )
+      .catch((e) => {
+        base.delete(id); // permite reintentar si falló la red
+        throw e;
+      });
+    base.set(id, p);
+  }
+  const b = await p;
+  // Cliente liviano con la cuenta actual (el spec ya está bajado).
+  const { contract: c } = await sdk();
+  return new c.Client(b.spec, { ...b.options, publicKey: address, signTransaction: firmar }) as Cliente;
 }
 
 function idGarantia(): string {
-  if (!CONFIG.garantia) throw new Error("Falta VITE_GARANTIA_ID (el id del contrato desplegado).");
+  if (!CONFIG.garantia) throw new Error("La app no está bien configurada.");
   return CONFIG.garantia;
 }
 
@@ -233,16 +273,21 @@ export async function escribir<T>(metodo: string, args?: Record<string, unknown>
 
 // ---------- PEN de prueba ----------
 
-const horizon = new Horizon.Server(HORIZON_URL);
+let horizonPromesa: Promise<Horizon.Server> | undefined;
+function horizon(): Promise<Horizon.Server> {
+  horizonPromesa ??= sdk().then(({ Horizon: H }) => new H.Server(HORIZON_URL));
+  return horizonPromesa;
+}
 
-function pen(): Asset {
-  if (!CONFIG.penEmisor) throw new Error("Falta VITE_PEN_EMISOR.");
-  return new Asset("PEN", CONFIG.penEmisor);
+async function pen(): Promise<Asset> {
+  if (!CONFIG.penEmisor) throw new Error("La app no está bien configurada.");
+  const { Asset: A } = await sdk();
+  return new A("PEN", CONFIG.penEmisor);
 }
 
 /** Saldo de PEN, o undefined si la cuenta no tiene la línea de confianza. */
 export async function saldoPen(a: string): Promise<bigint | undefined> {
-  const acc = await horizon.loadAccount(a);
+  const acc = await (await horizon()).loadAccount(a);
   const linea = acc.balances.find(
     (b) =>
       "asset_code" in b && b.asset_code === "PEN" && "asset_issuer" in b && b.asset_issuer === CONFIG.penEmisor,
@@ -255,19 +300,21 @@ export async function saldoPen(a: string): Promise<bigint | undefined> {
 /** Agrega la línea de confianza del PEN (una firma, paga quien la pide). */
 export async function agregarPen(): Promise<void> {
   if (!address) throw new Error("Conectá una billetera primero.");
-  const acc = await horizon.loadAccount(address);
+  const { BASE_FEE, Operation, TransactionBuilder } = await sdk();
+  const h = await horizon();
+  const acc = await h.loadAccount(address);
   const tx = new TransactionBuilder(acc, { fee: BASE_FEE, networkPassphrase: NETWORK })
-    .addOperation(Operation.changeTrust({ asset: pen() }))
+    .addOperation(Operation.changeTrust({ asset: await pen() }))
     .setTimeout(120)
     .build();
   const { signedTxXdr } = await firmar(tx.toXDR());
-  await horizon.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, NETWORK));
+  await h.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, NETWORK));
 }
 
 /** Pide 10.000 PEN de prueba a la canilla. */
 export async function pedirPen(): Promise<void> {
   if (!address) throw new Error("Conectá una billetera primero.");
-  if (!CONFIG.canilla) throw new Error("Falta VITE_CANILLA_ID.");
+  if (!CONFIG.canilla) throw new Error("La app no está bien configurada.");
   const c = await cliente(CONFIG.canilla);
   const tx = await c["pedir"]!({ a: address });
   await tx.signAndSend();
@@ -305,7 +352,12 @@ export function aUnidades(soles: string): bigint {
   return BigInt(ent!) * UNIDAD + BigInt(dec.padEnd(7, "0"));
 }
 
+/** 67120000000n → "S/ 6.712,00" (con BigInt, sin pasar por Number). */
 export function soles(u: bigint): string {
-  const n = Number(u) / Number(UNIDAD);
-  return "S/ " + n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const neg = u < 0n;
+  const a = neg ? -u : u;
+  const centavos = (a + UNIDAD / 200n) / (UNIDAD / 100n); // redondea al centavo
+  const ent = (centavos / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const dec = (centavos % 100n).toString().padStart(2, "0");
+  return `${neg ? "-" : ""}S/ ${ent},${dec}`;
 }

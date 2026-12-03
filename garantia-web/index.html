@@ -7,7 +7,9 @@
     <meta name="description" content="La garantía de alquiler en soles, protegida por un contrato de Stellar: vuelve sola si nadie reclama, y solo se descuenta con prueba." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" /></noscript>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -37,9 +39,9 @@
           </div>
         </div>
 
-        <div class="hero-visual revelar" aria-hidden="true">
-          <div class="halo"></div>
-          <div class="mock">
+        <div class="hero-visual revelar">
+          <div class="halo" aria-hidden="true"></div>
+          <div class="mock" aria-hidden="true">
             <div class="mock-top">
               <span class="mock-id">Garantía N.º 2</span>
               <span class="mock-estado" id="mock-estado">Activa</span>
@@ -56,9 +58,10 @@
               <li class="final"><span class="tilde"></span>Volvió sola al inquilino: S/ 6.712</li>
             </ol>
           </div>
-          <div class="chip chip-a"><span class="punto"></span>Sin administrador</div>
-          <div class="chip chip-b">⛓ Soroban · Testnet</div>
-          <div class="moneda" id="moneda">S/</div>
+          <div class="chip chip-a" aria-hidden="true"><span class="punto"></span>Sin administrador</div>
+          <div class="chip chip-b" aria-hidden="true">⛓ Soroban · Testnet</div>
+          <div class="moneda" id="moneda" aria-hidden="true">S/</div>
+          <button type="button" class="pausar" id="btn-pausar" aria-pressed="false">Pausar animación</button>
         </div>
       </div>
 
@@ -68,21 +71,21 @@
             <span class="icono">
               <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
             </span>
-            <h3>Si nadie reclama, vuelve sola</h3>
+            <h2>Si nadie reclama, vuelve sola</h2>
             <p>Vencida la ventana de reclamo, cualquiera puede ejecutar la devolución del 100% al inquilino.</p>
           </article>
           <article class="revelar">
             <span class="icono">
               <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m9 15 2 2 4-4"/></svg>
             </span>
-            <h3>Descuentos solo con prueba</h3>
-            <p>Renta impaga, servicios, daños o limpieza, con prueba en cada rubro. Nunca el desgaste normal.</p>
+            <h2>Descuentos solo con prueba</h2>
+            <p>Renta impaga, servicios, daños o limpieza, con prueba en cada concepto. Nunca el desgaste normal.</p>
           </article>
           <article class="revelar">
             <span class="icono">
               <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg>
             </span>
-            <h3>Nadie decide solo</h3>
+            <h2>Nadie decide solo</h2>
             <p>La salida anticipada y la prórroga necesitan las dos firmas. Si hay disputa: conciliación o árbitro de Arbitra Perú.</p>
           </article>
         </div>
@@ -111,36 +114,35 @@
         <div>
           <h2>Prepará tu billetera</h2>
           <p class="muted">Conectá tu billetera de Stellar en Testnet (Freighter, xBull, Albedo, LOBSTR…) y pedí soles de prueba.</p>
-          <p id="cuenta" class="status"></p>
+          <p id="cuenta" class="status" role="status"></p>
         </div>
         <div class="row">
-          <button id="btn-trust" type="button" class="secondary">1 · Agregar PEN</button>
-          <button id="btn-canilla" type="button" class="secondary">2 · Pedir 10.000 PEN de prueba</button>
+          <button id="btn-trust" type="button" class="secondary">1 · Habilitar soles de prueba</button>
+          <button id="btn-canilla" type="button" class="secondary">2 · Pedir 10.000 soles de prueba</button>
         </div>
         <p id="pen-estado" class="status" role="status"></p>
       </section>
 
-      <nav class="tabs" id="app" role="tablist">
-        <button type="button" data-tab="crear" class="activo">Crear garantía</button>
-        <button type="button" data-tab="ver">Ver una garantía</button>
-        <button type="button" data-tab="clausula">Cláusula arbitral</button>
+      <nav class="tabs" id="app" role="tablist" aria-label="Secciones">
+        <button type="button" role="tab" id="btn-tab-crear" data-tab="crear" class="activo" aria-selected="true" aria-controls="tab-crear">Crear garantía</button>
+        <button type="button" role="tab" id="btn-tab-ver" data-tab="ver" aria-selected="false" aria-controls="tab-ver">Ver una garantía</button>
+        <button type="button" role="tab" id="btn-tab-clausula" data-tab="clausula" aria-selected="false" aria-controls="tab-clausula">Cláusula arbitral</button>
       </nav>
 
-      <section id="tab-crear" class="card">
+      <section id="tab-crear" class="card" role="tabpanel" aria-labelledby="btn-tab-crear">
         <h2>Crear una garantía</h2>
         <p class="muted">Firma el dueño. Después el inquilino confirma la misma acta y deposita.</p>
         <form id="form-crear">
-          <label>Cuenta del inquilino <input name="inquilino" required placeholder="G…" /></label>
-          <label>Cuenta del árbitro <input name="arbitro" required placeholder="G…" />
-            <small>El árbitro único que eligen juntos (por ejemplo, designado por Arbitra Perú).</small>
-          </label>
+          <label>Cuenta Stellar del inquilino (empieza con G) <input name="inquilino" required placeholder="G…" /></label>
+          <label>Cuenta Stellar del árbitro (empieza con G) <input name="arbitro" required placeholder="G…" aria-describedby="ayuda-arbitro" /></label>
+          <small id="ayuda-arbitro">El árbitro único que eligen juntos (por ejemplo, designado por Arbitra Perú).</small>
           <div class="grid2">
             <label>Renta mensual (S/) <input name="renta" required inputmode="decimal" value="3356" /></label>
             <label>Garantía en rentas
               <select name="meses">
                 <option value="1">1 renta</option>
                 <option value="2" selected>2 rentas</option>
-                <option value="3">3 rentas (tope legal propuesto)</option>
+                <option value="3">3 rentas (máximo del proyecto de ley 4962)</option>
               </select>
             </label>
           </div>
@@ -148,34 +150,34 @@
             <label>Fin del contrato de alquiler <input name="fin" type="date" required /></label>
             <label>Plazos
               <select name="plazos">
-                <option value="demo" selected>Demo: 3 minutos cada uno</option>
+                <option value="demo" selected>Demostración: 3 minutos por plazo</option>
                 <option value="real">Reales: 5 días para reclamar, 7 para responder, 30 para el árbitro</option>
               </select>
             </label>
           </div>
-          <label class="file">Contrato de alquiler (PDF) <input name="contrato" type="file" required /></label>
+          <label class="file">Contrato de alquiler (PDF) <input name="contrato" type="file" accept=".pdf,application/pdf" required /></label>
           <div id="checklist-entrada"></div>
-          <label class="file">Fotos del acta de entrada (una o más por ambiente) <input name="acta" type="file" multiple required />
-            <small>Los archivos no salen de tu dispositivo: solo se guarda su huella (hash), junto con la del checklist.
-              Al crear se baja <code>acta-entrada.json</code>: pasáselo al inquilino con las fotos para que firme la misma acta.</small>
-          </label>
+          <label class="file">Fotos del acta de entrada (una o más por ambiente) <input name="acta" type="file" multiple required aria-describedby="ayuda-acta" /></label>
+          <small id="ayuda-acta">Los archivos no salen de tu dispositivo: solo se guarda su huella (hash), junto con la del checklist.
+            Al crear se baja <code>acta-entrada.json</code>: pasáselo al inquilino con las fotos para que firme la misma acta.</small>
           <button type="submit" class="grande">Firmar el acta y crear la garantía</button>
         </form>
         <p id="crear-estado" class="status" role="status"></p>
       </section>
 
-      <section id="tab-ver" class="card" hidden>
+      <section id="tab-ver" class="card" role="tabpanel" aria-labelledby="btn-tab-ver" hidden>
         <h2>Ver una garantía</h2>
-        <p class="muted">Probá con la N.º 1 (reclamo, disputa y laudo) o la N.º 2 (volvió sola).</p>
+        <p class="muted">Probá con la N.º 1 (reclamo, disputa y decisión del árbitro), la N.º 2 (volvió sola) o la N.º 3 (acuerdo entre las partes).</p>
         <form id="form-buscar" class="row">
-          <input name="id" required inputmode="numeric" placeholder="Número de garantía" />
+          <input name="id" required inputmode="numeric" placeholder="Número de garantía" aria-label="Número de garantía" />
           <button type="submit">Buscar</button>
         </form>
         <div id="detalle"></div>
+        <p id="accion-estado" class="status" role="status" aria-live="polite"></p>
         <p id="ver-estado" class="status" role="status"></p>
       </section>
 
-      <section id="tab-clausula" class="card" hidden>
+      <section id="tab-clausula" class="card" role="tabpanel" aria-labelledby="btn-tab-clausula" hidden>
         <h2>Cláusula arbitral (modelo)</h2>
         <p class="muted">
           Para que Arbitra Perú (Centro de Arbitraje Popular del MINJUS) pueda resolver,
@@ -184,13 +186,14 @@
         </p>
         <pre id="clausula"></pre>
         <button id="btn-copiar" type="button" class="secondary">Copiar</button>
+        <span id="copiado" class="status copiado" role="status"></span>
       </section>
     </main>
 
     <footer>
       <p>
-        Prototipo para Stellar Codember Perú 2026. En Testnet el PEN es de prueba; en mainnet se usaría
-        el PEN de un ancla de soles con depósito y retiro bancario (SEP-24).
+        Prototipo para Stellar Codember Perú 2026. En Testnet el PEN es de prueba; en mainnet se usarían
+        soles digitales de una empresa regulada que permita cargarlos y retirarlos desde un banco (SEP-24).
       </p>
       <p><a href="https://github.com/jfacundoayala/fidedigno">Código en GitHub</a> · Sin auditoría: no usar con fondos reales.</p>
     </footer>

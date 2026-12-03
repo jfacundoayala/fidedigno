@@ -85,7 +85,7 @@ a {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--gold);
+  color: #8a5a12;
   border: 1px solid currentColor;
   border-radius: 999px;
   padding: 0.05rem 0.5rem;
@@ -246,7 +246,7 @@ h1 em {
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
   background: #fdf1dc;
-  color: #9a6a17;
+  color: #7d5510;
   transition: background 0.4s, color 0.4s;
 }
 
@@ -287,7 +287,7 @@ h1 em {
   align-items: center;
   gap: 0.6rem;
   font-size: 0.86rem;
-  color: #9aa49f;
+  color: var(--muted);
   transition: color 0.4s;
 }
 
@@ -418,7 +418,7 @@ h1 em {
   place-items: center;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #6b4a0e;
+  color: #4a3207;
   background: radial-gradient(circle at 35% 30%, #f7d98d, #d8a443 70%);
   box-shadow: 0 6px 14px rgba(200, 145, 47, 0.35);
   opacity: 0;
@@ -456,7 +456,7 @@ h1 em {
   box-shadow: 0 14px 34px rgba(20, 32, 27, 0.09);
 }
 
-.pasos h3 {
+.pasos h2 {
   margin: 0.85rem 0 0.3rem;
   font-size: 1.02rem;
   font-weight: 600;
@@ -721,7 +721,7 @@ select {
   font-weight: 400;
   min-height: 44px;
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--line-strong);
+  border: 1px solid #8a8576;
   border-radius: 10px;
   background: #fff;
   color: var(--text);
@@ -731,12 +731,11 @@ select {
 
 input:hover,
 select:hover {
-  border-color: #b9b3a4;
+  border-color: #6f6a5c;
 }
 
 input:focus,
 select:focus {
-  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(11, 107, 76, 0.15);
 }
@@ -812,10 +811,8 @@ button.grande {
   font-size: 1rem;
 }
 
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 3px solid rgba(11, 107, 76, 0.35);
+:focus-visible {
+  outline: 3px solid #0b6b4c;
   outline-offset: 2px;
 }
 
@@ -1027,4 +1024,48 @@ footer p {
 
 #app {
   scroll-margin-top: 6rem;
+}
+
+/* Botón para pausar la animación de la portada */
+.pausar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 3;
+  min-height: 0;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(20, 32, 27, 0.08);
+}
+
+.hero-visual.pausado *,
+.hero-visual.pausado *::before,
+.hero-visual.pausado *::after {
+  animation-play-state: paused !important;
+}
+
+.copiado {
+  display: inline-block;
+  margin-left: 0.75rem;
+}
+
+.terminos {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.renovar {
+  min-height: 0;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.82rem;
+}
+
+.pausar:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text);
 }
