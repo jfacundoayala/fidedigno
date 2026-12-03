@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Despliega la garantía en Stellar Testnet y recorre dos casos:
+# Despliega la garantía en Stellar Testnet y recorre tres casos:
 #  1. crear, depositar, salida anticipada con las dos firmas, reclamo con
 #     prueba (daños, limpieza y servicios), disputa y laudo;
 #  2. "vuelve sola": nadie reclama y, vencida la ventana, un tercero

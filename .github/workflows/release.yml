@@ -1,0 +1,25 @@
+# Compila el contrato de la garantía en GitHub, publica un release con el wasm
+# y su SHA-256, firma una atestación de origen (SEP-55) y avisa a stellar.expert
+# para la verificación del código fuente. Se activa al subir una etiqueta v*.
+name: Release verificable del contrato
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  id-token: write
+  contents: write
+  attestations: write
+
+jobs:
+  garantia:
+    uses: stellar-expert/soroban-build-workflow/.github/workflows/release.yml@main
+    with:
+      release_name: ${{ github.ref_name }}
+      release_description: "Contrato de la garantía de alquiler de Fidedigno, compilado y atestado por GitHub Actions."
+      package: "fidedigno-garantia"
+      home_domain: "fidedigno-codember.vercel.app"
+    secrets:
+      release_token: ${{ secrets.GITHUB_TOKEN }}
