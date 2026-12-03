@@ -47,22 +47,13 @@ function gcd(a: bigint, b: bigint): bigint {
 }
 
 /**
- * Calcula el ICE a partir del resultado de todas las señales de la tabla.
- * Lanza un error si falta una señal o si su resultado no está permitido.
+ * Combina razones de verosimilitud agrupadas por familia: multiplica las de
+ * cada familia, limita ese producto y multiplica los resultados.
  */
-export function computeIce(outcomes: Outcomes): Ice {
-  const byFamily = new Map<Family, Ratio>();
-
-  for (const signal of SIGNALS) {
-    const outcome = outcomes[signal.id];
-    if (outcome === undefined) {
-      throw new Error(`Falta el resultado de la señal ${signal.id}`);
-    }
-    const ratio = signal[outcome];
-    if (ratio === null) {
-      throw new Error(`La señal ${signal.id} no admite el resultado "${outcome}"`);
-    }
-    byFamily.set(signal.family, multiply(byFamily.get(signal.family) ?? [1n, 1n], ratio));
+export function combineRatios(items: Iterable<{ readonly family: string; readonly ratio: Ratio }>): Ice {
+  const byFamily = new Map<string, Ratio>();
+  for (const { family, ratio } of items) {
+    byFamily.set(family, multiply(byFamily.get(family) ?? [1n, 1n], ratio));
   }
 
   let odds: Ratio = [1n, 1n];
@@ -74,6 +65,27 @@ export function computeIce(outcomes: Outcomes): Ice {
   const [num, den] = [odds[0] / divisor, odds[1] / divisor];
   const bps = Number((num * BigInt(BPS)) / (num + den));
   return { bps, odds: [num.toString(), den.toString()] };
+}
+
+/**
+ * Calcula el ICE a partir del resultado de todas las señales de la tabla.
+ * Lanza un error si falta una señal o si su resultado no está permitido.
+ */
+export function computeIce(outcomes: Outcomes): Ice {
+  const items: { family: Family; ratio: Ratio }[] = [];
+
+  for (const signal of SIGNALS) {
+    const outcome = outcomes[signal.id];
+    if (outcome === undefined) {
+      throw new Error(`Falta el resultado de la señal ${signal.id}`);
+    }
+    const ratio = signal[outcome];
+    if (ratio === null) {
+      throw new Error(`La señal ${signal.id} no admite el resultado "${outcome}"`);
+    }
+    items.push({ family: signal.family, ratio });
+  }
+  return combineRatios(items);
 }
 
 /**

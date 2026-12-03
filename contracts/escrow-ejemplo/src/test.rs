@@ -46,7 +46,7 @@ fn setup<'a>() -> Setup<'a> {
 
     let verification_id = env.register(VerificationContract, (admin, sac.address(), 20u32));
     let verification = VerificationContractClient::new(&env, &verification_id);
-    verification.register_issuer(&payee);
+    verification.register_issuer(&payee, &BytesN::from_array(&env, &[0; 32]));
     verification.register_verifier(&verifier);
     verification.set_policy(
         &MEDIUM,
@@ -55,6 +55,7 @@ fn setup<'a>() -> Setup<'a> {
             window_secs: DAY,
             k: 2,
             min_bond: UNIT / 10,
+            capture_required: false,
         },
     );
 
@@ -95,6 +96,7 @@ fn submit(s: &Setup, hash: &BytesN<32>, amount: i128) {
             rules_version: 1,
         },
         &START_LEDGER,
+        &None,
     );
 }
 

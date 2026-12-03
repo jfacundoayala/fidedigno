@@ -61,6 +61,7 @@ pub enum Error {
     NotCreated = 2,
     NotFunded = 3,
     EvidenceNotVerified = 4,
+    NotInitialized = 5,
 }
 
 #[contractevent]
@@ -86,7 +87,7 @@ impl EscrowContract {
 
     /// El pagador deposita el monto del hito.
     pub fn fund(env: Env) -> Result<(), Error> {
-        let config = Self::config(&env);
+        let config = Self::config(&env)?;
         if Self::state(env.clone()) != State::Created {
             return Err(Error::NotCreated);
         }
@@ -105,7 +106,7 @@ impl EscrowContract {
     /// beneficiario, con el nivel y el monto de este escrow. Lo puede llamar
     /// cualquiera.
     pub fn release(env: Env, hash: BytesN<32>) -> Result<(), Error> {
-        let config = Self::config(&env);
+        let config = Self::config(&env)?;
         if Self::state(env.clone()) != State::Funded {
             return Err(Error::NotFunded);
         }
@@ -146,7 +147,10 @@ impl EscrowContract {
 }
 
 impl EscrowContract {
-    fn config(env: &Env) -> Config {
-        env.storage().instance().get(&DataKey::Config).unwrap()
+    fn config(env: &Env) -> Result<Config, Error> {
+        env.storage()
+            .instance()
+            .get(&DataKey::Config)
+            .ok_or(Error::NotInitialized)
     }
 }

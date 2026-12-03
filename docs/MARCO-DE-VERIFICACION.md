@@ -24,7 +24,9 @@ El ancla acota el momento de la captura por los dos lados:
 - **No antes:** el registro incluye el hash de un ledger, que no se podía conocer antes de que ese ledger cerrara.
 - **No después:** el registro queda incluido en una transacción con fecha de red.
 
-El contrato rechaza el envío si pasaron más ledgers que los permitidos entre el ancla y la transacción.
+El contrato rechaza el envío si pasaron más ledgers que los permitidos entre el ancla y la transacción, y comprueba la firma del emisor sobre el registro.
+
+La firma sigue el estándar SEP-53, que es el que usan las wallets para firmar mensajes. El formato exacto del texto firmado está en [ARQUITECTURA.md](ARQUITECTURA.md#firma-de-la-captura).
 
 **Límite:** esto prueba cuándo se firmó la captura, no qué había delante de la cámara. Fotografiar una pantalla sigue siendo posible.
 

@@ -1,7 +1,7 @@
 // Utilidades de prueba: imágenes sintéticas y capturas firmadas.
 
 import {
-  captureMessage,
+  captureDigest,
   encodeAccountId,
   perceptualHash,
   sha256Hex,
@@ -68,7 +68,7 @@ export async function signCapture(
   location?: Location,
 ): Promise<CaptureRecord> {
   const unsigned = {
-    version: 1 as const,
+    version: 2 as const,
     ...(await hashesOf(image)),
     anchorLedger: anchor.ledger,
     anchorHash: anchor.hash,
@@ -78,7 +78,7 @@ export async function signCapture(
   const signature = await crypto.subtle.sign(
     "Ed25519",
     issuer.privateKey,
-    captureMessage(unsigned) as BufferSource,
+    (await captureDigest(unsigned)) as BufferSource,
   );
   return { ...unsigned, signature: toHex(new Uint8Array(signature)) };
 }

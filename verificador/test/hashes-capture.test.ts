@@ -2,11 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  captureDetailsHash,
+  captureDigest,
+  captureMessage,
   decodeAccountId,
   encodeAccountId,
   hammingDistance,
   perceptualHash,
   sha256Hex,
+  toHex,
   toGrayscale,
   verifyCaptureSignature,
 } from "../src/index.ts";
@@ -64,4 +68,36 @@ test("acepta una captura firmada y rechaza una alterada", async () => {
 
   const other = await newIssuer();
   assert.equal(await verifyCaptureSignature({ ...capture, issuer: other.address }), false);
+});
+
+test("el mensaje de captura coincide con el que arma el contrato", async () => {
+  // Mismo caso que la prueba `el_mensaje_de_captura_coincide_con_el_del_modulo` del contrato.
+  const capture = {
+    version: 2 as const,
+    hash: "01".repeat(32),
+    perceptualHash: "0f".repeat(8),
+    anchorLedger: 1000,
+    anchorHash: "ab".repeat(32),
+    location: { latE6: -12_046_400, lonE6: -77_042_800 },
+    issuer: "GCJ24M745K64LRZOQYHKEFDZPTCVKPKO4FBW2GJYNBO5VMN342NBL5MZ",
+  };
+
+  assert.equal(
+    await captureDetailsHash(capture),
+    "eabc6fadf4c6677de61ce832fc759523fd3a9611abd1584d683f79e485005100",
+  );
+  assert.equal(
+    toHex(await captureDigest(capture)),
+    "cc320186b23900a9a3ec3336ce4738b344ed576b53cf658db04806b566d6b003",
+  );
+  assert.equal(
+    await captureMessage(capture),
+    [
+      "fidedigno:captura:v2",
+      capture.hash,
+      "1000",
+      await captureDetailsHash(capture),
+      capture.issuer,
+    ].join("\n"),
+  );
 });

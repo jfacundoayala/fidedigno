@@ -9,8 +9,8 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN,
-    Env,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Bytes,
+    BytesN, Env, IntoVal, Val,
 };
 
 mod test;
@@ -22,12 +22,18 @@ const DAY_IN_LEDGERS: u32 = 17_280;
 const TTL_THRESHOLD: u32 = 30 * DAY_IN_LEDGERS;
 const TTL_EXTEND_TO: u32 = 60 * DAY_IN_LEDGERS;
 
+/// Prefijo que agregan las wallets al firmar un mensaje (SEP-53).
+const SIGNED_MESSAGE_PREFIX: &[u8] = b"Stellar Signed Message:\n";
+/// Primera línea del mensaje de captura.
+const CAPTURE_HEADER: &[u8] = b"fidedigno:captura:v2\n";
+
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
     Admin,
     Token,
     MaxAnchorAge,
+    /// Guarda la clave de captura del emisor.
     Issuer(Address),
     Verifier(Address),
     Arbiter(Address),
@@ -47,6 +53,8 @@ pub struct Policy {
     pub k: u32,
     /// Fianza mínima, en unidades del token.
     pub min_bond: i128,
+    /// Si el nivel exige una captura firmada.
+    pub capture_required: bool,
 }
 
 /// Resultado calculado y firmado por el verificador.
@@ -59,6 +67,23 @@ pub struct VerificationResult {
     pub signals_hash: BytesN<32>,
     /// Versión de la tabla de reglas.
     pub rules_version: u32,
+}
+
+/// Firma del emisor sobre el registro de captura.
+///
+/// El mensaje firmado es un texto de cinco líneas: la versión, la huella de
+/// la imagen, el ledger ancla, `details_hash` y la dirección del emisor. Las
+/// huellas van en hexadecimal. Se firma como indica SEP-53, que es lo que
+/// hacen las wallets: SHA-256 del prefijo más el mensaje, y firma Ed25519
+/// sobre ese resultado.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CaptureProof {
+    /// SHA-256 de los datos de la captura que el contrato no usa: huella
+    /// perceptual, hash del ledger ancla y ubicación.
+    pub details_hash: BytesN<32>,
+    /// Firma hecha con la clave de captura registrada del emisor.
+    pub signature: BytesN<64>,
 }
 
 #[contracttype]
@@ -79,6 +104,8 @@ pub struct Record {
     pub level: u32,
     pub result: VerificationResult,
     pub anchor_ledger: u32,
+    /// `true` si el contrato comprobó la firma de la captura.
+    pub captured: bool,
     pub bond: i128,
     pub deadline: u64,
     pub status: Status,
@@ -108,6 +135,8 @@ pub enum Error {
     WindowOpen = 17,
     ArbiterIsParty = 18,
     Overflow = 19,
+    NotInitialized = 20,
+    CaptureRequired = 21,
 }
 
 #[contractevent]
@@ -153,23 +182,32 @@ impl VerificationContract {
         storage.set(&DataKey::MaxAnchorAge, &max_anchor_age);
     }
 
-    pub fn register_issuer(env: Env, issuer: Address) {
-        Self::require_admin(&env);
-        Self::set_role(&env, &DataKey::Issuer(issuer));
+    /// Alta de un emisor. `capture_key` es la clave pública Ed25519 con la
+    /// que firma sus capturas; para una cuenta común es la clave de la cuenta.
+    pub fn register_issuer(
+        env: Env,
+        issuer: Address,
+        capture_key: BytesN<32>,
+    ) -> Result<(), Error> {
+        Self::require_admin(&env)?;
+        Self::set_entry(&env, &DataKey::Issuer(issuer), &capture_key);
+        Ok(())
     }
 
-    pub fn register_verifier(env: Env, verifier: Address) {
-        Self::require_admin(&env);
-        Self::set_role(&env, &DataKey::Verifier(verifier));
+    pub fn register_verifier(env: Env, verifier: Address) -> Result<(), Error> {
+        Self::require_admin(&env)?;
+        Self::set_entry(&env, &DataKey::Verifier(verifier), &true);
+        Ok(())
     }
 
-    pub fn register_arbiter(env: Env, arbiter: Address) {
-        Self::require_admin(&env);
-        Self::set_role(&env, &DataKey::Arbiter(arbiter));
+    pub fn register_arbiter(env: Env, arbiter: Address) -> Result<(), Error> {
+        Self::require_admin(&env)?;
+        Self::set_entry(&env, &DataKey::Arbiter(arbiter), &true);
+        Ok(())
     }
 
     pub fn set_policy(env: Env, level: u32, policy: Policy) -> Result<(), Error> {
-        Self::require_admin(&env);
+        Self::require_admin(&env)?;
         if policy.min_ice_bps > BPS || policy.k == 0 || policy.min_bond <= 0 {
             return Err(Error::InvalidPolicy);
         }
@@ -182,6 +220,11 @@ impl VerificationContract {
     ///
     /// Requiere la firma del emisor y la del verificador, que tienen que ser
     /// cuentas distintas. La fianza es `max(min_bond, k × (1 − ICE) × amount)`.
+    ///
+    /// Si se envía `capture`, el contrato comprueba la firma del emisor sobre
+    /// el registro de captura; una firma inválida aborta la transacción. Los
+    /// niveles con `capture_required` no aceptan envíos sin captura.
+    #[allow(clippy::too_many_arguments)]
     pub fn submit(
         env: Env,
         hash: BytesN<32>,
@@ -191,6 +234,7 @@ impl VerificationContract {
         level: u32,
         result: VerificationResult,
         anchor_ledger: u32,
+        capture: Option<CaptureProof>,
     ) -> Result<i128, Error> {
         if issuer == verifier {
             return Err(Error::VerifierIsIssuer);
@@ -198,9 +242,11 @@ impl VerificationContract {
         issuer.require_auth();
         verifier.require_auth();
 
-        if !Self::has_role(&env, &DataKey::Issuer(issuer.clone())) {
-            return Err(Error::IssuerNotRegistered);
-        }
+        let capture_key: BytesN<32> = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Issuer(issuer.clone()))
+            .ok_or(Error::IssuerNotRegistered)?;
         if !Self::has_role(&env, &DataKey::Verifier(verifier.clone())) {
             return Err(Error::VerifierNotRegistered);
         }
@@ -238,8 +284,17 @@ impl VerificationContract {
             return Err(Error::AlreadySubmitted);
         }
 
+        let captured = match &capture {
+            Some(proof) => {
+                Self::verify_capture(&env, &hash, anchor_ledger, &issuer, &capture_key, proof);
+                true
+            }
+            None if policy.capture_required => return Err(Error::CaptureRequired),
+            None => false,
+        };
+
         let bond = Self::bond_for(&policy, result.ice_bps, amount)?;
-        Self::token(&env).transfer(&issuer, &env.current_contract_address(), &bond);
+        Self::token(&env)?.transfer(&issuer, &env.current_contract_address(), &bond);
 
         let deadline = env.ledger().timestamp() + policy.window_secs;
         let record = Record {
@@ -249,6 +304,7 @@ impl VerificationContract {
             level,
             result: result.clone(),
             anchor_ledger,
+            captured,
             bond,
             deadline,
             status: Status::Pending,
@@ -281,7 +337,7 @@ impl VerificationContract {
             return Err(Error::WindowClosed);
         }
 
-        Self::token(&env).transfer(&challenger, &env.current_contract_address(), &record.bond);
+        Self::token(&env)?.transfer(&challenger, &env.current_contract_address(), &record.bond);
 
         record.status = Status::Disputed;
         record.challenger = Some(challenger.clone());
@@ -310,7 +366,7 @@ impl VerificationContract {
 
         let total = record.bond.checked_mul(2).ok_or(Error::Overflow)?;
         let winner = if valid { &record.issuer } else { &challenger };
-        Self::token(&env).transfer(&env.current_contract_address(), winner, &total);
+        Self::token(&env)?.transfer(&env.current_contract_address(), winner, &total);
 
         record.status = if valid {
             Status::Verified
@@ -335,7 +391,7 @@ impl VerificationContract {
             return Err(Error::WindowOpen);
         }
 
-        Self::token(&env).transfer(&env.current_contract_address(), &record.issuer, &record.bond);
+        Self::token(&env)?.transfer(&env.current_contract_address(), &record.issuer, &record.bond);
 
         record.status = Status::Verified;
         Self::save_record(&env, &key, &record);
@@ -385,18 +441,68 @@ impl VerificationContract {
 }
 
 impl VerificationContract {
-    fn require_admin(env: &Env) {
-        let admin: Address = env.storage().instance().get(&DataKey::Admin).unwrap();
+    fn require_admin(env: &Env) -> Result<(), Error> {
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(Error::NotInitialized)?;
         admin.require_auth();
+        Ok(())
     }
 
-    fn token(env: &Env) -> token::Client<'_> {
-        let address: Address = env.storage().instance().get(&DataKey::Token).unwrap();
-        token::Client::new(env, &address)
+    fn token(env: &Env) -> Result<token::Client<'_>, Error> {
+        let address: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Token)
+            .ok_or(Error::NotInitialized)?;
+        Ok(token::Client::new(env, &address))
     }
 
-    fn set_role(env: &Env, key: &DataKey) {
-        env.storage().persistent().set(key, &true);
+    /// Comprueba la firma del emisor sobre el registro de captura. Aborta la
+    /// transacción si la firma no es válida.
+    fn verify_capture(
+        env: &Env,
+        hash: &BytesN<32>,
+        anchor_ledger: u32,
+        issuer: &Address,
+        capture_key: &BytesN<32>,
+        proof: &CaptureProof,
+    ) {
+        let digest = Self::capture_digest(env, hash, anchor_ledger, &proof.details_hash, issuer);
+        env.crypto()
+            .ed25519_verify(capture_key, &digest.into(), &proof.signature);
+    }
+
+    /// Lo que firma el emisor: SHA-256 del prefijo de SEP-53 más el mensaje
+    /// de captura.
+    fn capture_digest(
+        env: &Env,
+        hash: &BytesN<32>,
+        anchor_ledger: u32,
+        details_hash: &BytesN<32>,
+        issuer: &Address,
+    ) -> BytesN<32> {
+        let mut address = [0u8; 56];
+        issuer.to_string().copy_into_slice(&mut address);
+        let (digits, start) = decimal(anchor_ledger);
+
+        let mut message = Bytes::from_slice(env, SIGNED_MESSAGE_PREFIX);
+        message.extend_from_slice(CAPTURE_HEADER);
+        message.extend_from_slice(&hex(&hash.to_array()));
+        message.push_back(b'\n');
+        message.extend_from_slice(&digits[start..]);
+        message.push_back(b'\n');
+        message.extend_from_slice(&hex(&details_hash.to_array()));
+        message.push_back(b'\n');
+        message.extend_from_slice(&address);
+
+        env.crypto().sha256(&message).to_bytes()
+    }
+
+    fn set_entry<V: IntoVal<Env, Val>>(env: &Env, key: &DataKey, value: &V) {
+        env.storage().persistent().set(key, value);
         env.storage()
             .persistent()
             .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND_TO);
@@ -436,5 +542,30 @@ impl VerificationContract {
             .ok_or(Error::Overflow)?
             / BPS as i128;
         Ok(proportional.max(policy.min_bond))
+    }
+}
+
+/// Hexadecimal en minúsculas de 32 bytes.
+fn hex(bytes: &[u8; 32]) -> [u8; 64] {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = [0u8; 64];
+    for (i, byte) in bytes.iter().enumerate() {
+        out[2 * i] = DIGITS[(byte >> 4) as usize];
+        out[2 * i + 1] = DIGITS[(byte & 0x0f) as usize];
+    }
+    out
+}
+
+/// Dígitos decimales de `n`. Devuelve el búfer y la posición del primer dígito.
+fn decimal(mut n: u32) -> ([u8; 10], usize) {
+    let mut out = [b'0'; 10];
+    let mut start = out.len();
+    loop {
+        start -= 1;
+        out[start] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            return (out, start);
+        }
     }
 }

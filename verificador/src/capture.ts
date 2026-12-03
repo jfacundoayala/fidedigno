@@ -3,8 +3,13 @@
 // La página de captura arma este registro en el momento de tomar la imagen y
 // lo firma con la clave del emisor. El ancla es un ledger reciente de
 // Stellar: su hash no se podía conocer antes de que ese ledger cerrara.
+//
+// La firma sigue SEP-53, que es lo que hacen las wallets al firmar un
+// mensaje: SHA-256 del prefijo más el mensaje, y firma Ed25519 sobre ese
+// resultado. El contrato de verificación arma el mismo mensaje y comprueba la
+// misma firma.
 
-import { fromHex } from "./hashes.ts";
+import { fromHex, sha256Hex } from "./hashes.ts";
 
 export interface Location {
   /** Latitud y longitud en microgrados (grados × 1.000.000), como enteros. */
@@ -13,7 +18,7 @@ export interface Location {
 }
 
 export interface CaptureRecord {
-  readonly version: 1;
+  readonly version: 2;
   /** SHA-256 de la imagen, en hexadecimal. */
   readonly hash: string;
   /** dHash de la imagen, en hexadecimal. */
@@ -22,24 +27,49 @@ export interface CaptureRecord {
   /** Hash del ledger ancla, en hexadecimal. */
   readonly anchorHash: string;
   readonly location?: Location;
-  /** Cuenta de Stellar del emisor (G...). */
+  /** Dirección de Stellar del emisor. */
   readonly issuer: string;
-  /** Firma Ed25519 del mensaje canónico, en hexadecimal. */
+  /** Firma del mensaje de captura, en hexadecimal. */
   readonly signature: string;
 }
 
-/** Mensaje que se firma. Tiene un formato fijo para que sea reproducible. */
-export function captureMessage(capture: Omit<CaptureRecord, "signature">): Uint8Array {
+export type UnsignedCapture = Omit<CaptureRecord, "signature">;
+
+/** Prefijo que agregan las wallets al firmar un mensaje (SEP-53). */
+const SIGNED_MESSAGE_PREFIX = "Stellar Signed Message:\n";
+
+/**
+ * Huella de los datos de la captura que el contrato no usa: huella
+ * perceptual, hash del ledger ancla y ubicación. Es el `details_hash` del
+ * contrato.
+ */
+export function captureDetailsHash(capture: UnsignedCapture): Promise<string> {
+  const lines = [
+    capture.perceptualHash,
+    capture.anchorHash,
+    capture.location ? `${capture.location.latE6},${capture.location.lonE6}` : "",
+  ];
+  return sha256Hex(lines.join("\n"));
+}
+
+/**
+ * Texto que firma el emisor. Tiene un formato fijo para que sea reproducible
+ * y es el que hay que pasarle a la wallet.
+ */
+export async function captureMessage(capture: UnsignedCapture): Promise<string> {
   const lines = [
     `fidedigno:captura:v${capture.version}`,
     capture.hash,
-    capture.perceptualHash,
     String(capture.anchorLedger),
-    capture.anchorHash,
-    capture.location ? `${capture.location.latE6},${capture.location.lonE6}` : "",
+    await captureDetailsHash(capture),
     capture.issuer,
   ];
-  return new TextEncoder().encode(lines.join("\n"));
+  return lines.join("\n");
+}
+
+/** Lo que efectivamente se firma: SHA-256 del prefijo de SEP-53 más el mensaje. */
+export async function captureDigest(capture: UnsignedCapture): Promise<Uint8Array> {
+  return fromHex(await sha256Hex(SIGNED_MESSAGE_PREFIX + (await captureMessage(capture))));
 }
 
 /** Comprueba la firma del emisor sobre el registro de captura. */
@@ -56,7 +86,7 @@ export async function verifyCaptureSignature(capture: CaptureRecord): Promise<bo
       "Ed25519",
       key,
       fromHex(capture.signature) as BufferSource,
-      captureMessage(capture) as BufferSource,
+      (await captureDigest(capture)) as BufferSource,
     );
   } catch {
     return false;
