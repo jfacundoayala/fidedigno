@@ -2,13 +2,14 @@
 
 - **Fecha:** 3/12/2026 (hora de Lima).
 - **Script:** [`scripts/garantia-testnet.sh`](../../scripts/garantia-testnet.sh), ejecutado con `bash scripts/contratos.sh script scripts/garantia-testnet.sh`.
+- **Versión del contrato:** la que salió de las auditorías. El token queda fijo al desplegar (constructor), el inquilino firma los términos completos y quien acepta una propuesta firma los mismos valores.
 - **Datos:** todo es sintético (cuentas de prueba, PEN de prueba y hashes de archivos de ejemplo).
 
 ## Contratos y cuentas
 
 | Qué | ID | Explorador |
 |---|---|---|
-| Contrato de la garantía | `CBCM35I5KHBO5QJNWQVAHCULVOCO6XIAGV4LVIC2A3MTNY7KBS2OF2K5` | [stellar.expert](https://stellar.expert/explorer/testnet/contract/CBCM35I5KHBO5QJNWQVAHCULVOCO6XIAGV4LVIC2A3MTNY7KBS2OF2K5) |
+| Contrato de la garantía | `CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW` | [stellar.expert](https://stellar.expert/explorer/testnet/contract/CD5BLGT2WAZP2CLR42E4W7WT7NBHFKU5AVOKUULWGFQS6JLN4D4G5BTW) |
 | SAC del PEN de prueba | `CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ` | [stellar.expert](https://stellar.expert/explorer/testnet/contract/CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ) |
 | Canilla de PEN de prueba (admin del SAC) | `CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD` | [stellar.expert](https://stellar.expert/explorer/testnet/contract/CDKJDZKAE3PDFQER6WH4X4JHE4RIOJVFI4QB4KPKWVROTBVO6ISEL7QD) |
 | Emisor del PEN de prueba | `GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF) |
@@ -17,7 +18,7 @@
 | Árbitro | `GA6WU74MYMDAXDKSNYCPIPMZT2ZUTPL5JN7GOKSOHE7K5WTB6ZDWKNCU` | [stellar.expert](https://stellar.expert/explorer/testnet/account/GA6WU74MYMDAXDKSNYCPIPMZT2ZUTPL5JN7GOKSOHE7K5WTB6ZDWKNCU) |
 
 **El código desplegado es el de este repositorio:**
-- el wasm de la garantía en la red tiene el hash `f00ac9ecab4d6d9c6a3607f46913613a71fd5bb0d64ad018338706beab6fccf6` (lo muestra stellar.expert en la ficha del contrato);
+- el wasm de la garantía en la red tiene el hash `e2127028a13281733a997554e05428267a720ccb0dfcc7416ca46b323d9a5c98` (lo muestra stellar.expert en la ficha del contrato);
 - es el mismo que da `sha256sum wasm/fidedigno_garantia.wasm` después de `bash scripts/contratos.sh build`.
 
 ## Caso 1: salida anticipada con las dos firmas, reclamo con prueba, disputa y laudo
@@ -25,39 +26,53 @@ El dueño pide una garantía de 2 rentas: S/ 6.712, con una renta de S/ 3.356. E
 
 | # | Paso | Resultado | Transacción |
 |---|---|---|---|
-| 1 | El dueño crea la garantía N.º 1 con el hash del contrato de alquiler y del acta de entrada | Evento `Creada` | [8b4bdc5c…](https://stellar.expert/explorer/testnet/tx/8b4bdc5cb8d67b556786b2ee9365bce2c4f71546e86342507fb6c0266fcd5da2) |
-| 2 | El inquilino confirma la misma acta y deposita S/ 6.712 | Transferencia al contrato y evento `Depositada` | [8a0a1384…](https://stellar.expert/explorer/testnet/tx/8a0a138461e5689c0b8315dd6b9a14d9a2484ccaf71e6873ec9e6070efe76d79) |
-| 3 | El inquilino **propone** la salida anticipada con el acta de salida | Evento `SalidaPropuestaEv`. **Todavía no hay salida: falta la otra firma** | [ce489b7b…](https://stellar.expert/explorer/testnet/tx/ce489b7b010ffe5574c37b65f0d0583efd1eff8d16813d83fa5708a54996013e) |
-| 4 | El dueño **confirma** la salida y firma la misma acta | Evento `Salida`. Empieza la ventana de reclamo | [7bfead16…](https://stellar.expert/explorer/testnet/tx/7bfead16332f0dec095a28f7d7ca9a386a86e79aedd1c682a0f3a9100c5c987d) |
-| 5 | El dueño reclama S/ 620 en 3 rubros con prueba: daños S/ 380, limpieza S/ 120 y servicios S/ 120 | **S/ 6.092 vuelven al inquilino en la misma transacción.** Evento `Reclamo` | [6dcfbe9f…](https://stellar.expert/explorer/testnet/tx/6dcfbe9f66f230a86136004891a1ade92e51f008dc35a0b58d400ca528518d8a) |
-| 6 | El inquilino disputa el reclamo | Evento `Disputa` | [4ad46765…](https://stellar.expert/explorer/testnet/tx/4ad467659aa4ad88e6ac6b11cb9852469b1f32e0780003dcfac6040900bd57c1) |
-| 7 | El árbitro laudea S/ 300 para el dueño | S/ 300 al dueño y S/ 320 al inquilino. Evento `Cerrada` (motivo `Laudo`) | [5e6c2f26…](https://stellar.expert/explorer/testnet/tx/5e6c2f26de9249a5228a4ccb953dd32044b1732d77cfbabe8a22f25b1f78bfa5) |
+| 1 | El dueño crea la garantía N.º 1 con el hash del contrato de alquiler y del acta de entrada | Evento `Creada` | [b6c2f8d6…](https://stellar.expert/explorer/testnet/tx/b6c2f8d6ae75600a68e8e803633fb9f031fd9442d724ca746f95eae71a0a1fd8) |
+| 2 | El inquilino **firma los términos completos** (con la misma acta) y deposita S/ 6.712 | Transferencia al contrato y evento `Depositada` | [1db1fc5f…](https://stellar.expert/explorer/testnet/tx/1db1fc5f78d1d43c3ca9b76bb48c36a8dba00494cac7120aab9b69c98dc7f2f9) |
+| 3 | El inquilino **propone** la salida anticipada con el acta de salida | Evento `SalidaPropuestaEv`. **Todavía no hay salida: falta la otra firma** | [32ba9bdb…](https://stellar.expert/explorer/testnet/tx/32ba9bdb89e774c9e06cc765479850e174c98a58dfda33aaf525402f5913a349) |
+| 4 | El dueño **confirma** la salida firmando el mismo hash de acta | Evento `Salida`. Empieza la ventana de reclamo | [9910ee27…](https://stellar.expert/explorer/testnet/tx/9910ee27c2948db513233baa92cee7f99aebe3dd282d41c08fd47c755c228a1d) |
+| 5 | El dueño reclama S/ 620 en 3 rubros con prueba: daños S/ 380, limpieza S/ 120 y servicios S/ 120 | **S/ 6.092 vuelven al inquilino en la misma transacción.** Evento `Reclamo` | [a43e139f…](https://stellar.expert/explorer/testnet/tx/a43e139f3c520ad54e879942349b702e8ebbc931c32989bce345ffd05f4b7db4) |
+| 6 | El inquilino disputa el reclamo | Evento `Disputa` | [26100e02…](https://stellar.expert/explorer/testnet/tx/26100e02200e5c2c0cff0dbc8aeb5bdd0c2096c16fc2232a7d2aceb5d3742b78) |
+| 7 | El árbitro laudea S/ 300 para el dueño | S/ 300 al dueño y S/ 320 al inquilino. Evento `Cerrada` (motivo `Laudo`) | [d3d586d8…](https://stellar.expert/explorer/testnet/tx/d3d586d85f9116decfcce1407b0ea9332491124c8b4f02d0f946baa3cdc1d03e) |
 
-**Estado final** (`obtener --id 1`): `estado: Cerrada`, `saldo: 0`, `pagado_dueno`: S/ 300, `devuelto_inquilino`: S/ 6.412.
+**Estado final** (`obtener --id 1`): `estado: Cerrada`, `pagado_dueno`: S/ 300, `devuelto_inquilino`: S/ 6.412.
 
 ## Caso 2: "vuelve sola"
 
 | # | Paso | Resultado | Transacción |
 |---|---|---|---|
-| 1 | El dueño crea la garantía N.º 2 | Evento `Creada` | [1a5ee667…](https://stellar.expert/explorer/testnet/tx/1a5ee667e7a5be9f0eef4cffd924d5ee10a0a41b493a7622c7466f307f981628) |
-| 2 | El inquilino deposita S/ 6.712 | Evento `Depositada` | [154380b4…](https://stellar.expert/explorer/testnet/tx/154380b41d34052722617a7d5dca731442a5d42939fb3f60c2ba2cb5fa33e107) |
-| 3 | El inquilino propone la salida | Evento `SalidaPropuestaEv` | [544cc929…](https://stellar.expert/explorer/testnet/tx/544cc92912a08986f484052dbdb1b3cb3b5a38f6298d79fd94fa2a66eaa6cb14) |
-| 4 | El dueño confirma la salida | Evento `Salida` | [b055732e…](https://stellar.expert/explorer/testnet/tx/b055732e145d38547b468c7f34f3ecf72eb5153df4cf166f27bd5d8ea5bbfc56) |
-| 5 | **El dueño no reclama.** Vencida la ventana de 180 segundos, **un tercero** (la cuenta del emisor, que no es parte) ejecuta `devolver_sin_reclamo` | **S/ 6.712 (el 100%) vuelven al inquilino.** Evento `Cerrada` (motivo `SinReclamo`) | [241c560a…](https://stellar.expert/explorer/testnet/tx/241c560a0a902abe320afbc0163f36db8d79e775334a3f8645691069f6ba8491) |
+| 1 | El dueño crea la garantía N.º 2 | Evento `Creada` | [e9c6c1f8…](https://stellar.expert/explorer/testnet/tx/e9c6c1f8f5a7b301536b4f2658e7ba4034f4a3871280c5563113646244a054e4) |
+| 2 | El inquilino firma los términos y deposita S/ 6.712 | Evento `Depositada` | [d69129c6…](https://stellar.expert/explorer/testnet/tx/d69129c68737599b1bd342ad64dafc177ed4412eb5ebcea7a2819c740f6f2557) |
+| 3 | El inquilino propone la salida | Evento `SalidaPropuestaEv` | [ea4cbcf6…](https://stellar.expert/explorer/testnet/tx/ea4cbcf67f08bf3c121a9ddb448e222497cc2c4edabae7220140a77e9f06c2e4) |
+| 4 | El dueño confirma la salida | Evento `Salida` | [5941d165…](https://stellar.expert/explorer/testnet/tx/5941d1652ca18fda0286b07829ed495f0c2881869d0e606ea9a4a14a47e8d041) |
+| 5 | **El dueño no reclama.** Vencida la ventana de 180 segundos, **un tercero** (la cuenta del emisor, que no es parte) ejecuta `devolver_sin_reclamo` | **S/ 6.712 (el 100%) vuelven al inquilino.** Evento `Cerrada` (motivo `SinReclamo`) | [687a5e68…](https://stellar.expert/explorer/testnet/tx/687a5e68c2441a83159e8a6ffaefa2e5059dafe6a562ab341a262e4f1c22e746) |
+
+## Caso 3: reclamo, disputa y acuerdo de conciliación
+
+| # | Paso | Resultado | Transacción |
+|---|---|---|---|
+| 1 | El inquilino pide más PEN de prueba a la canilla | Evento `mint` | [06552f5a…](https://stellar.expert/explorer/testnet/tx/06552f5ab8d9775deae46252670998e4e88fd5330d67bed25efd8898be682344) |
+| 2 | El dueño crea la garantía N.º 3 | Evento `Creada` | [4d6aed2b…](https://stellar.expert/explorer/testnet/tx/4d6aed2b526216a85f6519ac68f1821f0ea94ec01f07480511af2101477bb8d2) |
+| 3 | El inquilino firma los términos y deposita S/ 6.712 | Evento `Depositada` | [d7f8ec1e…](https://stellar.expert/explorer/testnet/tx/d7f8ec1e2b4acd26acbe0c36e7fb8c177be7a2fd4e4eeeb311178b9486c58374) |
+| 4 | El inquilino propone la salida | Evento `SalidaPropuestaEv` | [34bc7b17…](https://stellar.expert/explorer/testnet/tx/34bc7b17be44ef759e705b4b77921445af6604b569da259dbed626dcf4448c09) |
+| 5 | El dueño confirma la salida | Evento `Salida` | [b3991746…](https://stellar.expert/explorer/testnet/tx/b3991746f61c499d98c15562eb4f527b0eb4bac7849d9842ab2aa31ea49fcd0a) |
+| 6 | El dueño reclama S/ 1.000 de renta impaga, con prueba | **S/ 5.712 vuelven al inquilino en el acto.** Evento `Reclamo` | [515b1118…](https://stellar.expert/explorer/testnet/tx/515b11185326d5040159946d26eb8ca98398aa54ca2a3dc22ffe5c5e934a5963) |
+| 7 | El inquilino disputa | Evento `Disputa` | [192f2d47…](https://stellar.expert/explorer/testnet/tx/192f2d471a8f30c91e1f4abe986acb3d5e450f0d8672308b82bd4de860beb4ca) |
+| 8 | El inquilino propone **S/ 500 para el dueño**, con el hash del acta de conciliación | Evento `AcuerdoPropuesto` | [99cbcc47…](https://stellar.expert/explorer/testnet/tx/99cbcc475211dda3f27acd17bafb48df2e333d0361b1a6c5783afa3d8ca56083) |
+| 9 | El dueño acepta **el mismo monto y el mismo hash** | S/ 500 al dueño y S/ 500 al inquilino. Evento `Cerrada` (motivo `Acuerdo`) | [1d949ca5…](https://stellar.expert/explorer/testnet/tx/1d949ca51a5d481b56e700e7bcebb3e2e0e4f7c5dd4dbc7b7ebb15e4f37e53db) |
 
 ## Historial verificable
-Después de los dos casos, cualquiera puede consultar `historial(cuenta)`:
+Después de los tres casos, cualquiera puede consultar `historial(cuenta)`:
 
 | Cuenta | como_inquilino | como_dueno | devueltas_completas | con_reclamo | disputas |
 |---|---|---|---|---|---|
-| Inquilino | 2 | 0 | 1 | 0 | 1 |
-| Dueño | 0 | 2 | 0 | 1 | 1 |
+| Inquilino | 3 | 0 | 1 | 0 | 2 |
+| Dueño | 0 | 3 | 0 | 2 | 2 |
 
 ## Transacciones de preparación
-La canilla, el SAC y el emisor del PEN de prueba se reutilizan de un despliegue anterior del mismo día. El contrato de la garantía es nuevo.
+La canilla, el SAC y el emisor del PEN de prueba se reutilizan de un despliegue anterior. El contrato de la garantía es nuevo y recibe el SAC del PEN en el constructor.
 
 | Qué | Transacción |
 |---|---|
-| Subida del wasm de la garantía | [daa5eff9…](https://stellar.expert/explorer/testnet/tx/daa5eff95fb2eef6f134abf51b85d826356b4eb867dd4024d59d63c4cb8694f7) |
-| Despliegue de la garantía | [382bb6d6…](https://stellar.expert/explorer/testnet/tx/382bb6d695e0f1b3d845ec8075018ca4ff426bc3649584f0ba38da3dcb2ab2c3) |
-| El inquilino pide 10.000 PEN de prueba a la canilla | [7346a78d…](https://stellar.expert/explorer/testnet/tx/7346a78d61c0df8b0356695ce220008600601ceb44f48fbf6873c412e75a4abc) |
+| Subida del wasm de la garantía | [b951e77d…](https://stellar.expert/explorer/testnet/tx/b951e77d5279086baee65de65d222b888d6fe4195410e99421d1eb49eb4cc90f) |
+| Despliegue de la garantía (con el token en el constructor) | [55693dec…](https://stellar.expert/explorer/testnet/tx/55693decc182c9208efb28e858fcda33b36d182eb7f2b230c6ce6250538afad2) |
+| Líneas de confianza y PEN de prueba para las partes | [136caeaa…](https://stellar.expert/explorer/testnet/tx/136caeaa7aad8e44d6ecb70e0fd0103d11e42c32e7d72f5a14312c2c6cd8acf3) |
