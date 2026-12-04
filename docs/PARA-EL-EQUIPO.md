@@ -245,14 +245,6 @@ Usamos asistencia de IA en la investigación, el código y la documentación, y 
 - [ ] Que Daniel pruebe la web con su propia billetera Freighter en Testnet y cuente qué no se entiende.
 - [ ] Cargar la entrega en APEX con el texto de `ENTREGA-APEX.md`.
 
-### Guion corto para el video
-
-1. **El problema** (20 segundos). Dos meses de garantía sin reglas y un juicio como única salida.
-2. **La solución** (20 segundos). Un contrato en soles que devuelve solo si nadie reclama.
-3. **La demo** (90 segundos). Ver la garantía N.º 2 que volvió sola, crear una nueva, depositar y mostrar un reclamo con prueba.
-4. **Por qué Stellar** (20 segundos). Soles reales con anclas, comisiones mínimas y código verificado.
-5. **Cierre** (10 segundos). "Tu garantía de alquiler en soles vuelve sola."
-
 ## 14. A dónde vamos
 
 Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de alquiler del Perú quede protegida.
