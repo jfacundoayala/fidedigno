@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  SCOUT_VERSION: 0.3.17
+
 jobs:
   scout:
     name: Scout de CoinFabrik
@@ -18,20 +21,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Instalar Scout
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libssl-dev pkg-config >/dev/null
+          cargo install --locked cargo-dylint dylint-link
+          cargo install --locked cargo-scout-audit --version "$SCOUT_VERSION"
       - name: Scout sobre el contrato de garantía
-        uses: coinfabrik/scout-actions@6f5e53f890c1fe20c9b08369aec4f183a5b710b2 # v3.2
-        with:
-          working_directory: contracts/garantia
-          fail_on_error: false
+        working-directory: contracts/garantia
+        run: |
+          cargo scout-audit --output-format md --output-path "$GITHUB_WORKSPACE/report.md" || echo "Scout terminó con código $?"
       - name: Reporte en el resumen del job
         if: always()
         run: |
-          if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; else echo "Scout no generó reporte" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; else echo "Scout no generó reporte" >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: scout-report
-          path: |
-            report.md
-            scout-report/
+          path: report.md
           if-no-files-found: warn
