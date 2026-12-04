@@ -199,9 +199,11 @@ El contrato no juzga si una prueba es verdadera. Limita cuánto se puede descont
 
 ## Lo que viene
 
-1. Validar precio y flujo con cinco administradoras de Lima.
-2. Avisos por correo o WhatsApp a partir de los eventos del contrato.
-3. Acuerdo con un ancla regulada de soles para operar en mainnet.
-4. Convenio con un centro de arbitraje para que sus árbitros firmen desde una billetera.
+1. **Devolución automática al vencer el plazo.** Hoy, cuando vence el plazo sin reclamo, cualquiera puede ejecutar la devolución y nadie la puede frenar. Un servicio que la ejecute solo cierra el último paso sin que nadie toque un botón.
+2. **Avisos automáticos.** Correo o WhatsApp a partir de los eventos del contrato, con el plazo que le queda a cada parte. Hoy el propietario avisa al inquilino con un botón de WhatsApp desde la web.
+3. **Pagar con USDC.** Si el inquilino tiene USDC, la web lo convierte a PEN en el DEX de Stellar con un path payment y deposita en el mismo paso. El contrato sigue guardando soles, así el propietario no carga con el riesgo del dólar. Requiere un mercado USDC/PEN con liquidez.
+4. **Soles reales en mainnet.** El PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato.
+5. **Árbitros con firma.** Convenio con un centro de arbitraje para que sus árbitros firmen desde una billetera.
+6. **Validar con administradoras.** Probar precio y flujo con cinco administradoras de Lima.
 
 **Fidedigno convierte la garantía en lo que siempre debió ser, un depósito que vuelve solo cuando se cumplen las reglas.**

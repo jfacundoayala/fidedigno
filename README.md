@@ -143,10 +143,21 @@ scripts/               Docker, despliegue y casos de punta a punta
 docs/                  proyecto, investigación, evidencia en Testnet y trabajo previo
 ```
 
+## Hoja de ruta
+
+Lo que quedó fuera de esta versión, en el orden en que lo haríamos.
+
+1. **Devolución automática al vencer el plazo.** Hoy, cuando vence el plazo sin reclamo, cualquiera puede ejecutar la devolución y nadie la puede frenar. Un servicio que la ejecute solo cierra el último paso sin que nadie toque un botón.
+2. **Avisos automáticos.** Correo o WhatsApp a partir de los eventos del contrato, con el plazo que le queda a cada parte. Hoy el propietario avisa al inquilino con un botón de WhatsApp desde la web.
+3. **Pagar con USDC.** Si el inquilino tiene USDC, la web lo convierte a PEN en el DEX de Stellar con un path payment y deposita en el mismo paso. El contrato sigue guardando soles, así el propietario no carga con el riesgo del dólar. Requiere un mercado USDC/PEN con liquidez.
+4. **Soles reales en mainnet.** El PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato.
+5. **Árbitros con firma.** Convenio con un centro de arbitraje para que sus árbitros firmen desde una billetera.
+6. **Validar con administradoras.** Probar precio y flujo con cinco administradoras de Lima.
+
 ## Límites
 
 - El contrato no juzga si una prueba es verdadera. Guarda su huella, pone un techo a lo que se descuenta y deja disputar.
-- Los avisos por WhatsApp o correo están en la hoja de ruta. Hoy cada parte revisa su garantía en la web.
+- Los avisos automáticos están en la hoja de ruta. Hoy el propietario avisa al inquilino por WhatsApp desde la web.
 - Corre en Testnet con PEN de prueba. En mainnet usaría el PEN de Anclap y una auditoría externa antes de mover fondos reales.
 
 ## Equipo
