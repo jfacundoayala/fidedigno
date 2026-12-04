@@ -1,0 +1,37 @@
+name: Scout (análisis de seguridad Soroban)
+
+on:
+  push:
+    branches: [main, feat/garantia-alquiler]
+    paths: ["contracts/**", "Cargo.toml", "Cargo.lock", ".github/workflows/scout.yml"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scout:
+    name: Scout de CoinFabrik
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Scout sobre el contrato de garantía
+        uses: coinfabrik/scout-actions@6f5e53f890c1fe20c9b08369aec4f183a5b710b2 # v3.2
+        with:
+          working_directory: contracts/garantia
+          fail_on_error: false
+      - name: Reporte en el resumen del job
+        if: always()
+        run: |
+          if [ -f report.md ]; then cat report.md >> "$GITHUB_STEP_SUMMARY"; else echo "Scout no generó reporte" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: scout-report
+          path: |
+            report.md
+            scout-report/
+          if-no-files-found: warn
