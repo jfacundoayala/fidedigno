@@ -6,6 +6,8 @@
 
 **El cliente.** Las administradoras e inmobiliarias de Lima, que pagan una tarifa fija de S/ 150 a S/ 250 por garantía, y con ellas el inquilino y el propietario. El 16.3% de los hogares del Perú alquila (INEI) y entre los hogares venezolanos esa cifra llega al 93.1% (INEI, ENPOVE 2022).
 
+**Por qué lo usaría el propietario.** Hoy la garantía en efectivo se gasta y, si el inquilino se va debiendo, no hay de dónde cobrar. En Fidedigno el dinero existe, está bloqueado y se cobra rápido cuando hay deuda probada, sin juicio.
+
 ![Portada de Fidedigno con la garantía N.º 2, que volvió sola al inquilino](docs/img/portada.png)
 
 **Stellar Codember Perú 2026** · Soroban · PEN de prueba en Testnet
@@ -14,7 +16,7 @@
 
 | | |
 |---|---|
-| **App en vivo** | **[fidedigno-codember.vercel.app](https://fidedigno-codember.vercel.app)**. Entra a **Ver una garantía** y busca la N.º 1, la N.º 2 o la N.º 3 |
+| **App en vivo** | **[fidedigno-codember.vercel.app](https://fidedigno-codember.vercel.app)**. Toca **Probar sin billetera**: crea un propietario y un inquilino de prueba y cambias de rol con un clic, sin instalar nada |
 | Contrato | [`CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC`](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) en Stellar Testnet, con **código verificado** en stellar.expert y "Verified Build" en [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) |
 | Demo en la red | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/GARANTIA-TESTNET.md`](docs/evidencia/GARANTIA-TESTNET.md) |
 | Video | Pendiente |
@@ -113,7 +115,7 @@ npm install
 npm run dev        # http://localhost:5175
 ```
 
-La web usa el despliegue público de Testnet. Para crear una garantía propia, conecta una billetera de Testnet como Freighter, fondéala con Friendbot, toca **Preparar mi billetera** y repite con una segunda cuenta que hará de inquilino. Al crear la garantía sale un link para el inquilino, que lo abre y deposita. Los **plazos de demo** son de tres minutos.
+La web usa el despliegue público de Testnet. La forma más rápida es **Probar sin billetera**: genera dos cuentas de prueba en el navegador (las claves quedan solo ahí), las fondea y les da PEN de prueba. Con billetera propia, conecta Freighter, xBull o Albedo en Testnet (MetaMask no aparece porque su conector de Stellar solo funciona en Mainnet); la cuenta se prepara sola al conectar y luego repites con una segunda cuenta que hará de inquilino. Al crear la garantía sale un link para el inquilino, que lo abre y deposita. Los **plazos de demo** son de tres minutos.
 
 ## Real vs simulado
 
@@ -126,7 +128,7 @@ La web usa el despliegue público de Testnet. Para crear una garantía propia, c
 
 ## Calidad
 
-- **51 pruebas** en verde y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
+- **51 pruebas** del contrato y **43 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
 - **Código verificado** en stellar.expert y Stellar Lab.
 - **Lighthouse en celular** con 98 de rendimiento y 100 en accesibilidad, buenas prácticas y SEO.
 - **Revisiones** del contrato con la guía de seguridad de Stellar y Clippy, de la web con la guía de dApps de Stellar, y una auditoría de Devin cuyos hallazgos se corrigieron. Ninguna reemplaza una auditoría externa.
@@ -134,7 +136,7 @@ La web usa el despliegue público de Testnet. Para crear una garantía propia, c
 ## Estructura
 
 ```
-contracts/garantia     contrato Soroban y sus 50 pruebas
+contracts/garantia     contrato Soroban y sus 51 pruebas
 contracts/pen-prueba   canilla de PEN de prueba, solo Testnet
 garantia-web/          app web (Vite, TypeScript, stellar-sdk y Stellar Wallets Kit)
 scripts/               Docker, despliegue y casos de punta a punta

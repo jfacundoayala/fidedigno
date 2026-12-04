@@ -28,11 +28,110 @@ export const CONFIG = {
   penEmisor: (env.VITE_PEN_EMISOR as string | undefined) || TESTNET.penEmisor,
 };
 
-/** 7 decimales, como cualquier asset de Stellar. */
-export const UNIDAD = 10_000_000n;
+import { UNIDAD, soles } from "./flujo.ts";
+import {
+  CLAVE_DEMO,
+  cambiarRol,
+  parsearDemo,
+  serializarDemo,
+  type EstadoDemo,
+  type RolDemo,
+} from "./demo.ts";
+export { UNIDAD, soles };
 
 let address: string | undefined;
 const listeners: ((a: string | undefined) => void)[] = [];
+const avisar = () => listeners.forEach((l) => l(address));
+
+// ---------- Modo demo (claves de prueba solo en este navegador) ----------
+
+let demo: EstadoDemo | undefined;
+let demoDirecciones: Record<RolDemo, string> | undefined;
+
+export function modoDemo(): boolean {
+  return demo !== undefined;
+}
+
+export function rolDemoActivo(): RolDemo | undefined {
+  return demo?.activo;
+}
+
+export function direccionDemo(rol: RolDemo): string | undefined {
+  return demoDirecciones?.[rol];
+}
+
+/** ¿Quedó una demo guardada en este navegador? */
+export function hayDemoGuardada(): boolean {
+  try {
+    return parsearDemo(localStorage.getItem(CLAVE_DEMO)) !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+function guardarDemo(): void {
+  if (!demo) return;
+  try {
+    localStorage.setItem(CLAVE_DEMO, serializarDemo(demo));
+  } catch {
+    // Sin almacenamiento: la demo vive solo mientras la pestaña esté abierta.
+  }
+}
+
+/** Activa el modo demo con las claves guardadas, o las crea. La cuenta activa es la que había (o Propietario). */
+export async function iniciarDemo(nueva = false): Promise<void> {
+  const { Keypair } = await sdk();
+  let est = nueva ? undefined : parsearDemo(localStorage.getItem(CLAVE_DEMO));
+  if (!est) {
+    est = {
+      propietario: Keypair.random().secret(),
+      inquilino: Keypair.random().secret(),
+      activo: "propietario",
+    };
+  }
+  demo = est;
+  demoDirecciones = {
+    propietario: Keypair.fromSecret(est.propietario).publicKey(),
+    inquilino: Keypair.fromSecret(est.inquilino).publicKey(),
+  };
+  guardarDemo();
+  address = demoDirecciones[est.activo];
+  document.body.classList.add("modo-demo");
+}
+
+/**
+ * Cambia de cuenta al instante. Con `silencioso` no avisa a la pantalla
+ * (se usa mientras se preparan las dos cuentas).
+ */
+export function cambiarRolDemo(rol: RolDemo, silencioso = false): void {
+  if (!demo || !demoDirecciones) return;
+  demo = cambiarRol(demo, rol);
+  guardarDemo();
+  address = demoDirecciones[rol];
+  if (!silencioso) avisar();
+}
+
+export function salirDemo(olvidar = false): void {
+  demo = undefined;
+  demoDirecciones = undefined;
+  address = undefined;
+  document.body.classList.remove("modo-demo");
+  if (olvidar) {
+    try {
+      localStorage.removeItem(CLAVE_DEMO);
+    } catch {
+      // nada que borrar
+    }
+  }
+  avisar();
+}
+
+/** Hash de la última transacción enviada al contrato (para el link a stellar.expert). */
+let ultimaTx: string | undefined;
+export function ultimoHash(): string | undefined {
+  return ultimaTx;
+}
+export const urlTx = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
 
 async function cargarKit() {
   const [{ StellarWalletsKit }, { defaultModules }, { KitEventType, Networks: KitNetworks, SwkAppLightTheme }] =
@@ -42,7 +141,8 @@ async function cargarKit() {
       import("@creit.tech/stellar-wallets-kit/types"),
     ]);
   StellarWalletsKit.init({
-    modules: defaultModules(),
+    // MetaMask's Stellar connector only supports Mainnet, so it cannot sign on Testnet.
+    modules: defaultModules({ filterBy: (m) => m.productId !== "metamask" }),
     network: KitNetworks.TESTNET,
     // Mismo verde y tipografía que el resto de la web.
     theme: {
@@ -54,12 +154,14 @@ async function cargarKit() {
     },
   });
   StellarWalletsKit.on(KitEventType.STATE_UPDATED, (ev) => {
+    if (demo) return; // en modo demo manda la cuenta de prueba, no la billetera
     address = ev.payload.address;
-    listeners.forEach((l) => l(address));
+    avisar();
   });
   StellarWalletsKit.on(KitEventType.DISCONNECT, () => {
+    if (demo) return;
     address = undefined;
-    listeners.forEach((l) => l(address));
+    avisar();
   });
   return StellarWalletsKit;
 }
@@ -121,6 +223,17 @@ export function iniciarBilleteras(contenedor: HTMLElement): void {
   else window.addEventListener("load", enReposo, { once: true });
 }
 
+/** Abre el modal para elegir billetera (igual que el botón de la barra). Cerrarlo no es un error. */
+export function conectar(): Promise<void> {
+  return kit()
+    .then((k) => {
+      if (address) return undefined;
+      traducirModal();
+      return k.authModal().then(() => undefined);
+    })
+    .catch(() => undefined);
+}
+
 export function alCambiarCuenta(fn: (a: string | undefined) => void): void {
   listeners.push(fn);
 }
@@ -131,6 +244,15 @@ export function cuenta(): string | undefined {
 
 /** Firma con la cuenta que está conectada AHORA (no la que había al crear el cliente). */
 async function firmar(xdr: string): Promise<{ signedTxXdr: string; signerAddress?: string }> {
+  if (demo) {
+    // Modo demo: se firma en el navegador con la clave de la cuenta activa.
+    const { Keypair, TransactionBuilder } = await sdk();
+    const kp = Keypair.fromSecret(demo[demo.activo]);
+    const tx = TransactionBuilder.fromXDR(xdr, NETWORK);
+    tx.sign(kp);
+    window.dispatchEvent(new Event("fidedigno:firmada"));
+    return { signedTxXdr: tx.toXDR(), signerAddress: kp.publicKey() };
+  }
   const k = await kit();
   if (!address) throw new Error("Conecta tu billetera antes de firmar.");
   // Si la billetera dice estar en otra red, no se firma. Algunas no informan su red.
@@ -348,6 +470,7 @@ export async function escribir<T>(metodo: string, args?: Record<string, unknown>
   const tx = await fn(args);
   abrir<T>(tx.result); // falla temprano si la simulación ya da error
   const enviado = await tx.signAndSend();
+  ultimaTx = enviado.sendTransactionResponse?.hash ?? ultimaTx;
   return abrir<T>(enviado.result);
 }
 
@@ -375,6 +498,30 @@ export async function saldoPen(a: string): Promise<bigint | undefined> {
   if (!linea) return undefined;
   const [ent, dec = ""] = linea.balance.split(".");
   return BigInt(ent ?? "0") * UNIDAD + BigInt(dec.padEnd(7, "0").slice(0, 7));
+}
+
+/** Estado de la cuenta en Testnet: si existe y cuántos PEN tiene (undefined = sin línea de confianza). */
+export async function revisarCuenta(a: string): Promise<{ existe: boolean; saldo?: bigint }> {
+  try {
+    return { existe: true, saldo: await saldoPen(a) };
+  } catch (e) {
+    const status = (e as { response?: { status?: number } } | undefined)?.response?.status;
+    if (status === 404) return { existe: false };
+    throw e;
+  }
+}
+
+/** Carga XLM de prueba con Friendbot y espera a que la red vea la cuenta. */
+export async function fondearCuenta(a: string): Promise<void> {
+  const r = await fetch(`https://friendbot.stellar.org/?addr=${encodeURIComponent(a)}`);
+  if (!r.ok && r.status !== 400) {
+    throw new Error("No se pudo crear tu cuenta de prueba. Intenta de nuevo en unos segundos.");
+  }
+  for (let i = 0; i < 15; i++) {
+    if ((await revisarCuenta(a)).existe) return;
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
+  throw new Error("Tu cuenta de prueba todavía no aparece en la red. Espera unos segundos y reintenta.");
 }
 
 /** Agrega la línea de confianza del PEN (una firma, paga quien la pide). */
@@ -435,14 +582,4 @@ export function aUnidades(soles: string): bigint {
   const limpio = sinSimbolos.replace(/,/g, "");
   const [ent, dec = ""] = limpio.split(".");
   return BigInt(ent!) * UNIDAD + BigInt(dec.padEnd(7, "0"));
-}
-
-/** 67120000000n → "S/ 6,712.00" (con BigInt, sin pasar por Number). */
-export function soles(u: bigint): string {
-  const neg = u < 0n;
-  const a = neg ? -u : u;
-  const centavos = (a + UNIDAD / 200n) / (UNIDAD / 100n); // redondea al centavo
-  const ent = (centavos / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const dec = (centavos % 100n).toString().padStart(2, "0");
-  return `${neg ? "-" : ""}S/ ${ent}.${dec}`;
 }

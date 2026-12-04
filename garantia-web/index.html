@@ -20,179 +20,153 @@
     <header class="nav">
       <div class="nav-in">
         <a class="marca" href="#">
+          <svg class="marca-ico" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="3" y="4" width="26" height="24" rx="6" /><circle cx="16" cy="16" r="6.5" /><path d="M16 11v10M11 16h10" /></svg>
           <span>Fidedigno</span>
           <span class="red">Testnet</span>
         </a>
         <a class="sobre-stellar" href="https://stellar.org" target="_blank" rel="noopener">Construido sobre <img src="/stellar-logo.png" alt="Stellar" width="80" height="20" /></a>
+        <div id="demo-barra" hidden></div>
         <div id="billetera"></div>
       </div>
+      <div id="demo-aviso" class="demo-aviso" hidden></div>
     </header>
 
-    <section class="hero">
+    <section class="hero" id="hero" data-paso="0">
       <div class="hero-in">
         <div class="hero-texto">
-          <p class="eyebrow revelar">Garantía de alquiler en soles · sobre Stellar</p>
-          <h1>Tu garantía de alquiler <em>vuelve sola.</em></h1>
-          <p class="hero-lead revelar">
-            El dinero queda en un contrato de Stellar con reglas fijas. <strong>Nadie puede retirarlo fuera de ellas,
-            ni el propietario, ni el inquilino, ni nosotros.</strong>
-          </p>
-          <div class="hero-cta revelar">
-            <a class="boton" href="#app" data-ir="crear">Crear una garantía</a>
-            <a class="boton secundario" href="#app" data-ir="ver" data-id="2">Ver una que volvió sola →</a>
+          <h1>Tu garantía vuelve sola.</h1>
+          <p class="hero-lead">Sin juicios, sin esperar al propietario. Solo se descuenta con prueba y dentro de un plazo.</p>
+          <div class="hero-cta">
+            <button type="button" id="btn-demo" class="grande hero-demo">Probar sin billetera</button>
+            <button type="button" id="btn-empezar" class="grande hero-sec">Conectar billetera</button>
           </div>
+          <p class="hero-nota">La demo crea dos cuentas de prueba, Propietario e Inquilino, para que veas todo el recorrido tú solo. No usa dinero real.</p>
         </div>
-
-        <div class="hero-visual revelar">
-          <div class="halo" aria-hidden="true"></div>
-          <div class="mock" aria-hidden="true">
-            <div class="mock-top">
-              <span class="mock-id">Garantía N.º 2</span>
-              <span class="mock-estado" id="mock-estado">Activa</span>
-            </div>
-            <p class="mock-monto">S/ 6,712<span>.00</span></p>
-            <p class="mock-sub">2 rentas · Jesús María · PEN en Stellar</p>
-            <ol class="mock-pasos" id="mock-pasos">
-              <li><span class="tilde"></span>Depositada en el contrato</li>
-              <li><span class="tilde"></span>Salida firmada por las dos partes</li>
-              <li>
-                <span class="tilde"></span>
-                <div class="mock-ventana">Ventana de reclamo<div class="barra"><i></i></div></div>
-              </li>
-              <li class="final"><span class="tilde"></span>Volvió sola al inquilino, S/ 6,712</li>
-            </ol>
-          </div>
-          <div class="chip chip-a" aria-hidden="true"><span class="punto"></span>Sin administrador</div>
-          <div class="chip chip-b" aria-hidden="true">⛓ Soroban · Testnet</div>
-          <div class="moneda" id="moneda" aria-hidden="true">S/</div>
-          <button type="button" class="pausar" id="btn-pausar" aria-pressed="false">Pausar animación</button>
-        </div>
+        <div class="hero-bv" id="hero-bv"></div>
       </div>
-
-      <div class="pasos-wrap">
-        <div class="pasos">
-          <article class="revelar">
-            <span class="icono">
-              <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg>
-            </span>
-            <h2>Si nadie reclama, vuelve sola</h2>
-            <p>Si se cumple el plazo de reclamo, cualquiera puede ejecutar la devolución del 100% al inquilino.</p>
-          </article>
-          <article class="revelar">
-            <span class="icono">
-              <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m9 15 2 2 4-4"/></svg>
-            </span>
-            <h2>Descuentos solo con prueba</h2>
-            <p>Renta impaga, servicios, daños o limpieza, cada concepto con su respaldo. El desgaste normal nunca se cobra.</p>
-          </article>
-          <article class="revelar">
-            <span class="icono">
-              <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg>
-            </span>
-            <h2>Nadie decide solo</h2>
-            <p>La salida anticipada y la prórroga necesitan las dos firmas. Si hay una disputa, se resuelve por conciliación o con un árbitro de Arbitra Perú.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="datos">
-      <div class="datos-in">
-        <div class="dato revelar">
-          <strong data-contar="6700" data-prefijo="S/ ">S/ 6,700</strong>
-          <span>queda en manos del propietario en un alquiler típico de Lima (2 rentas de S/ 3,356, según Urbania 2026)</span>
-        </div>
-        <div class="dato revelar">
-          <strong data-contar="30.8" data-sufijo="%">30.8%</strong>
-          <span>de los inquilinos de Lima no pagó a tiempo en 2025, así que el propietario también necesita respaldo</span>
-        </div>
-        <div class="dato revelar">
-          <strong data-contar="93.1" data-sufijo="%">93.1%</strong>
-          <span>de los hogares venezolanos en el Perú alquila, casi sin historial que mostrar (INEI, ENPOVE 2022)</span>
-        </div>
-      </div>
-    </section>
-
-    <main>
-      <ol class="flujo" aria-label="Cómo funciona">
-        <li><span>1</span>Prepara tu billetera</li>
-        <li><span>2</span>El propietario crea la garantía</li>
-        <li><span>3</span>Le comparte el link al inquilino</li>
-        <li><span>4</span>El inquilino revisa y deposita</li>
+      <ol class="hero-pasos" aria-label="Cómo funciona">
+        <li data-n="1">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="4" y="9" width="24" height="15" rx="3" /><circle cx="16" cy="16.5" r="3.5" /><path d="M16 3v8M12.5 7.5L16 11l3.5-3.5" /></svg>
+          <strong>Depositas</strong>
+          <span>El inquilino deja la garantía en una bóveda. Ni el propietario ni nosotros podemos sacarla.</span>
+        </li>
+        <li data-n="2">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="11" /><path d="M16 9v7l4.5 3" /></svg>
+          <strong>Vives tranquilo</strong>
+          <span>Si hay un problema, el propietario tiene que reclamar con pruebas y antes de que venza un plazo.</span>
+        </li>
+        <li data-n="3">
+          <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M5 17l7 7L27 8" /></svg>
+          <strong>Vuelve sola</strong>
+          <span>Si el plazo pasa sin reclamo, la garantía vuelve a tu cuenta. Sin trámites ni llamadas.</span>
+        </li>
       </ol>
+    </section>
 
-      <section class="card preparar">
-        <div>
-          <h2>1 · Prepara tu billetera</h2>
-          <p class="muted">Conecta tu billetera de Stellar en Testnet (Freighter, xBull, Albedo, LOBSTR…). Con un botón habilitas los soles de prueba y recibes 10,000.</p>
-          <p id="cuenta" class="status" role="status"></p>
-        </div>
+    <main id="app" hidden>
+      <!-- 1 · Conectar = listo -->
+      <section id="pantalla-conectar" class="pantalla card" aria-labelledby="t-conectar">
+        <h2 id="t-conectar" tabindex="-1">Conecta tu billetera</h2>
+        <p class="muted" id="texto-conectar">Usa tu billetera de Stellar en Testnet (Freighter, xBull, Albedo, LOBSTR…). Al conectarla, dejamos todo listo por ti. Si prefieres, prueba sin billetera.</p>
+        <ol id="prep-lista" class="prep" aria-label="Preparación de tu cuenta">
+          <li data-paso="cuenta" data-estado="pendiente"><span class="icono-paso" aria-hidden="true">○</span><span>Cuenta en Testnet</span><span class="sr-only"></span></li>
+          <li data-paso="pen" data-estado="pendiente"><span class="icono-paso" aria-hidden="true">○</span><span>Soles de prueba habilitados</span><span class="sr-only"></span></li>
+          <li data-paso="saldo" data-estado="pendiente"><span class="icono-paso" aria-hidden="true">○</span><span>Saldo de prueba (S/ 10,000)</span><span class="sr-only"></span></li>
+        </ol>
         <div class="row">
-          <button id="btn-preparar" type="button" class="secondary">Preparar mi billetera</button>
+          <button id="btn-conectar" type="button" class="grande">Conectar billetera</button>
+          <button id="btn-demo2" type="button" class="grande secondary">Probar sin billetera</button>
         </div>
-        <p id="pen-estado" class="status" role="status"></p>
+        <p id="prep-estado" class="status" role="status" aria-live="polite"></p>
       </section>
 
-      <nav class="tabs" id="app" role="tablist" aria-label="Secciones">
-        <button type="button" role="tab" id="btn-tab-crear" data-tab="crear" class="activo" aria-selected="true" aria-controls="tab-crear">Crear garantía</button>
-        <button type="button" role="tab" id="btn-tab-ver" data-tab="ver" aria-selected="false" aria-controls="tab-ver">Ver una garantía</button>
-        <button type="button" role="tab" id="btn-tab-clausula" data-tab="clausula" aria-selected="false" aria-controls="tab-clausula">Cláusula arbitral</button>
-      </nav>
+      <!-- 2 · Mis garantías -->
+      <section id="pantalla-inicio" class="pantalla" aria-labelledby="t-inicio" hidden>
+        <div class="encabezado-pantalla">
+          <div>
+            <h2 id="t-inicio" tabindex="-1">Mis garantías</h2>
+            <p id="cuenta" class="status" role="status"></p>
+          </div>
+          <a class="boton grande-boton" href="#nueva">Nueva garantía</a>
+        </div>
+        <div id="retirable" hidden></div>
+        <div id="lista" class="lista"></div>
+        <p id="lista-estado" class="status" role="status" aria-live="polite"></p>
+        <form id="form-buscar" class="row buscar">
+          <input name="id" required inputmode="numeric" placeholder="Número de garantía" aria-label="Abrir una garantía por su número" />
+          <button type="submit" class="secondary">Abrir</button>
+        </form>
+        <p class="muted"><small>Prueba con la N.º 1 (reclamo, disputa y decisión del árbitro), la N.º 2 (volvió sola) o la N.º 3 (acuerdo entre las partes).</small></p>
+      </section>
 
-      <section id="tab-crear" class="card" role="tabpanel" aria-labelledby="btn-tab-crear">
-        <h2>2 · Crear una garantía</h2>
-        <p class="muted">Firma el propietario. Al terminar recibes un link para el inquilino, que lo abre, revisa los términos y deposita.</p>
+      <!-- 3 · Nueva garantía -->
+      <section id="pantalla-nueva" class="pantalla card" aria-labelledby="t-nueva" hidden>
+        <a class="volver" href="#">← Mis garantías</a>
+        <h2 id="t-nueva" tabindex="-1">Nueva garantía</h2>
         <form id="form-crear">
-          <label>Cuenta Stellar del inquilino (empieza con G) <input name="inquilino" required placeholder="G…" /></label>
+          <label>Cuenta Stellar del inquilino (empieza con G)
+            <input name="inquilino" required placeholder="G…" autocomplete="off" spellcheck="false" aria-describedby="ayuda-inquilino" />
+          </label>
+          <small id="ayuda-inquilino" hidden></small>
           <div class="grid2">
             <label>Renta mensual (S/) <input name="renta" required inputmode="decimal" value="3356" /></label>
-            <label>Garantía en rentas
+            <label>Meses de garantía
               <select name="meses">
-                <option value="1">1 renta</option>
-                <option value="2" selected>2 rentas</option>
-                <option value="3">3 rentas (máximo del proyecto de ley 4962)</option>
+                <option value="1">1 mes</option>
+                <option value="2" selected>2 meses</option>
+                <option value="3">3 meses (máximo del proyecto de ley 4962)</option>
               </select>
             </label>
           </div>
-          <div class="grid2">
-            <label>Fin del contrato de alquiler <input name="fin" type="date" required /></label>
+          <label>Fin del contrato de alquiler <input name="fin" type="date" required /></label>
+          <details class="mas">
+            <summary>Opcional: adjuntar contrato y acta</summary>
+            <label class="file">Contrato de alquiler (PDF) <input name="contrato" type="file" accept=".pdf,application/pdf" /></label>
+            <div id="acta-entrada"></div>
+            <small>Los archivos no salen de tu dispositivo. Solo se guarda su huella (hash). Si no adjuntas nada, se guarda la huella de un texto fijo.</small>
+          </details>
+          <details class="mas">
+            <summary>Avanzado: árbitro y plazos</summary>
+            <label>Cuenta Stellar del árbitro (empieza con G) <input name="arbitro" placeholder="G…" autocomplete="off" spellcheck="false" aria-describedby="ayuda-arbitro" /></label>
+            <small id="ayuda-arbitro">Viene cargado el árbitro de la demostración. En un alquiler real va el árbitro único que ambos eligen (por ejemplo, uno designado por Arbitra Perú).</small>
             <label>Plazos
               <select name="plazos">
                 <option value="demo" selected>Demostración (3 minutos por plazo)</option>
                 <option value="real">Reales (5 días para reclamar, 7 para responder y 30 para el árbitro)</option>
               </select>
             </label>
-          </div>
-          <details class="mas">
-            <summary>Árbitro, contrato y acta de entrada (opcional)</summary>
-            <label>Cuenta Stellar del árbitro (empieza con G) <input name="arbitro" placeholder="G…" aria-describedby="ayuda-arbitro" /></label>
-            <small id="ayuda-arbitro">Viene cargado el árbitro de la demostración. En un alquiler real va el árbitro único que ambos eligen (por ejemplo, uno designado por Arbitra Perú).</small>
-            <label class="file">Contrato de alquiler (PDF) <input name="contrato" type="file" accept=".pdf,application/pdf" /></label>
-            <div id="checklist-entrada"></div>
-            <label class="file">Fotos del acta de entrada (una o más por ambiente) <input name="acta" type="file" multiple aria-describedby="ayuda-acta" /></label>
-            <small id="ayuda-acta">Los archivos no salen de tu dispositivo. Solo se guarda su huella (hash), junto con la del checklist.
-              Si subes fotos, se descarga <code>acta-entrada.json</code> para que el inquilino pueda comprobar que es la misma acta.</small>
           </details>
-          <button type="submit" class="grande">Firmar y crear la garantía</button>
+          <p class="muted"><small>Los plazos son de demostración (3 minutos). Puedes cambiarlos en «Avanzado».</small></p>
+          <button type="submit" class="grande">Crear garantía</button>
         </form>
-        <p id="crear-estado" class="status" role="status"></p>
+        <p id="crear-estado" class="status" role="status" aria-live="polite"></p>
+        <div id="exito" hidden>
+          <p class="aviso"><strong id="exito-titulo"></strong></p>
+          <div id="compartir-nueva"></div>
+          <div class="row">
+            <a class="boton" id="exito-ver" href="#">Ver la garantía</a>
+            <button type="button" class="secondary" id="exito-demo" hidden>Ver como Inquilino</button>
+            <a class="boton secundario" href="#">Mis garantías</a>
+          </div>
+        </div>
       </section>
 
-      <section id="tab-ver" class="card" role="tabpanel" aria-labelledby="btn-tab-ver" hidden>
-        <h2>Ver una garantía</h2>
+      <!-- 4 · Detalle -->
+      <section id="pantalla-detalle" class="pantalla" aria-labelledby="t-detalle" hidden>
+        <a class="volver" href="#">← Mis garantías</a>
+        <h2 id="t-detalle" tabindex="-1" class="sr-only">Detalle de la garantía</h2>
         <div id="compartir"></div>
-        <p class="muted">Prueba con la N.º 1 (reclamo, disputa y decisión del árbitro), la N.º 2 (volvió sola) o la N.º 3 (acuerdo entre las partes).</p>
-        <form id="form-buscar" class="row">
-          <input name="id" required inputmode="numeric" placeholder="Número de garantía" aria-label="Número de garantía" />
-          <button type="submit">Buscar</button>
-        </form>
         <div id="detalle"></div>
         <p id="accion-estado" class="status" role="status" aria-live="polite"></p>
         <p id="ver-estado" class="status" role="status"></p>
       </section>
+    </main>
 
-      <section id="tab-clausula" class="card" role="tabpanel" aria-labelledby="btn-tab-clausula" hidden>
-        <h2>Cláusula arbitral (modelo)</h2>
+    <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+
+    <footer>
+      <details class="clausula-caja">
+        <summary>Cláusula arbitral (modelo)</summary>
         <p class="muted">
           Para que Arbitra Perú (Centro de Arbitraje Popular del MINJUS) pueda resolver,
           el contrato de alquiler necesita un convenio arbitral. Este modelo es solo orientativo,
@@ -201,10 +175,7 @@
         <pre id="clausula"></pre>
         <button id="btn-copiar" type="button" class="secondary">Copiar</button>
         <span id="copiado" class="status copiado" role="status"></span>
-      </section>
-    </main>
-
-    <footer>
+      </details>
       <p class="pie-marca">
         <span>Fidedigno · Construido sobre</span>
         <a href="https://stellar.org" target="_blank" rel="noopener"><img src="/stellar-logo.png" alt="Stellar" width="104" height="26" /></a>

@@ -1,7 +1,7 @@
-// Pantallas del propietario, el inquilino y el árbitro.
+// Pantallas de la app: conectar, mis garantías, nueva garantía y detalle.
+// Un solo botón principal por estado; lo raro va en "Más opciones".
 
 import "./polyfill.ts";
-import "./hero.ts";
 import { Buffer } from "buffer";
 import {
   CONFIG,
@@ -12,26 +12,42 @@ import {
   aUnidades,
   agregarPen,
   alCambiarCuenta,
+  cambiarRolDemo,
+  conectar,
   cuenta,
+  direccionDemo,
+  hayDemoGuardada,
+  iniciarDemo,
+  modoDemo,
+  rolDemoActivo,
+  salirDemo,
+  ultimoHash,
+  urlTx,
   escribir,
+  fondearCuenta,
   hashArchivos,
   hex,
   iniciarBilleteras,
   leer,
   mensajeDeError,
   pedirPen,
+  revisarCuenta,
   saldoPen,
   soles,
   type Acuerdo,
   type ConceptoTag,
-  type Historial,
-  type Prorroga,
-  type SalidaPropuesta,
   type EstadoTag,
   type Garantia,
+  type Historial,
+  type Prorroga,
   type Rubro,
+  type SalidaPropuesta,
   type Terminos,
 } from "./chain.ts";
+import { accionesDisponibles, paso, rolDe, siguienteAccion, type AccionId, type Rol } from "./flujo.ts";
+import { crearBoveda, type Boveda } from "./boveda.ts";
+import { ROLES_DEMO, etiquetaRol, type RolDemo } from "./demo.ts";
+import { cuentaCorta, turnoDe, vistaBoveda, type DeQuien, type Fase } from "./vista.ts";
 
 const MIN = 60n;
 const DIA = 86_400n;
@@ -41,13 +57,13 @@ const PLAZOS = {
 };
 
 const ESTADOS: Record<EstadoTag, string> = {
-  Creada: "Esperando el depósito del inquilino",
-  Activa: "Alquiler en curso, con la garantía bloqueada",
-  EnSalida: "Inmueble devuelto, corre el plazo de reclamo del propietario",
-  Reclamada: "El propietario hizo un reclamo, corre el plazo del inquilino para responder",
-  EnDisputa: "En disputa, la define el árbitro o un acuerdo entre las partes",
-  Cerrada: "Cerrada, la garantía ya fue pagada",
-  Cancelada: "Cancelada antes del depósito",
+  Creada: "Falta que el inquilino deposite la garantía.",
+  Activa: "La garantía está guardada en la bóveda mientras dure el alquiler.",
+  EnSalida: "Se entregó el inmueble. El propietario tiene un plazo para revisarlo y reclamar.",
+  Reclamada: "El propietario hizo un reclamo con pruebas. El inquilino puede aceptarlo o disputarlo.",
+  EnDisputa: "Hay una disputa. La decide el árbitro, o las partes pueden llegar a un acuerdo.",
+  Cerrada: "La garantía ya se pagó.",
+  Cancelada: "Se canceló antes del depósito.",
 };
 
 /** Nombre visible del estado (el contrato usa nombres internos). */
@@ -66,6 +82,13 @@ const CONCEPTOS: Record<ConceptoTag, string> = {
   Servicios: "Servicios impagos",
   Danos: "Daños",
   Limpieza: "Limpieza",
+};
+
+const ROL_TEXTO: Record<Rol, string> = {
+  propietario: "Propietario",
+  inquilino: "Inquilino",
+  árbitro: "Árbitro",
+  observador: "Observador",
 };
 
 // ---------- Checklist del acta (por ambiente) ----------
@@ -120,6 +143,37 @@ function descargar(f: File): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/**
+ * Fotos del acta (opcionales) más un checklist por ambiente. El checklist solo
+ * entra en la huella si la persona lo abrió.
+ */
+function bloqueActa(rotulo: string, nombreJson: string, tituloChecklist: string) {
+  const l = document.createElement("label");
+  l.className = "file";
+  l.textContent = rotulo;
+  const fotos = document.createElement("input");
+  fotos.type = "file";
+  fotos.multiple = true;
+  fotos.setAttribute("aria-label", rotulo);
+  l.append(fotos);
+  const det = document.createElement("details");
+  det.innerHTML = `<summary>Checklist por ambiente (opcional)</summary>`;
+  const lista = checklist(tituloChecklist);
+  det.append(lista);
+  return {
+    elementos: [l, det] as HTMLElement[],
+    async recoger(): Promise<{ archivos: File[]; json?: File }> {
+      const archivos = [...(fotos.files ?? [])];
+      let json: File | undefined;
+      if (det.open) {
+        json = actaArchivo(lista, nombreJson);
+        archivos.push(json);
+      }
+      return { archivos, json };
+    },
+  };
+}
+
 function $<T extends HTMLElement>(sel: string, raiz: ParentNode = document): T {
   const el = raiz.querySelector(sel);
   if (!el) throw new Error(`Falta ${sel}`);
@@ -167,9 +221,48 @@ function corta(a: string): string {
   return esc(`${a.slice(0, 5)}…${a.slice(-4)}`);
 }
 
+const fecha = (s: bigint) => new Date(Number(s) * 1000).toLocaleDateString("es-PE");
+const fechaHora = (s: bigint) =>
+  new Date(Number(s) * 1000).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
+const ahoraSeg = () => BigInt(Math.floor(Date.now() / 1000));
+
+function cuentaRegresiva(ms: number): string {
+  if (ms <= 0) return "venció";
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86_400);
+  const h = Math.floor((s % 86_400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  return d > 0 ? `${d} d ${h} h ${m} min` : `${h} h ${m} min ${ss} s`;
+}
+
+const reducido = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Aviso de éxito con link a la transacción en stellar.expert. */
+function avisoExito(texto: string, hash?: string): void {
+  const cont = $("#toasts");
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = `
+    <svg class="toast-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10.5" /><path d="M7 12.5l3.2 3.2L17 9" /></svg>
+    <div class="toast-txt">
+      <p>${esc(texto)}</p>
+      ${hash ? `<a href="${urlTx(hash)}" target="_blank" rel="noopener">Ver la transacción en stellar.expert</a>` : ""}
+    </div>
+    <button type="button" class="toast-x" aria-label="Cerrar aviso">×</button>`;
+  const quitar = () => {
+    t.classList.add("sale");
+    window.setTimeout(() => t.remove(), reducido() ? 0 : 250);
+  };
+  $(".toast-x", t).addEventListener("click", quitar);
+  cont.append(t);
+  window.setTimeout(quitar, 12_000);
+}
+
 /**
  * Corre una acción con un mensaje de estado y maneja el error.
  * Deshabilita `bloquear` mientras se firma y envía, para evitar el doble envío.
+ * `activo` es el botón que se pulsó: muestra el indicador de carga.
  * Si `fn` devuelve un texto, se muestra en lugar del "Listo" genérico.
  */
 async function accion(
@@ -177,6 +270,7 @@ async function accion(
   texto: string,
   fn: () => Promise<string | void>,
   bloquear: HTMLElement[] = [],
+  activo?: HTMLElement,
 ): Promise<void> {
   const prev = bloquear.map((b) => b.hasAttribute("disabled"));
   const poner = (v: boolean) =>
@@ -185,62 +279,457 @@ async function accion(
       else if (!prev[i]) b.removeAttribute("disabled");
     });
   poner(true);
-  estado(el, `${texto}… Revisa tu billetera.`);
+  activo?.classList.add("cargando");
+  const h0 = ultimoHash();
+  estado(el, `${texto}…${modoDemo() ? "" : " Revisa tu billetera."}`);
   const firmada = () => estado(el, "Firmada. Esperando que la red la confirme…");
   window.addEventListener("fidedigno:firmada", firmada);
   try {
     const msg = await fn();
     estado(el, msg || "Listo, ya quedó confirmado en la red.", "ok");
+    const h1 = ultimoHash();
+    if (h1 && h1 !== h0) avisoExito(msg || `${texto}: listo, confirmado en la red.`, h1);
   } catch (e) {
     estado(el, mensajeDeError(e), "error");
   } finally {
     window.removeEventListener("fidedigno:firmada", firmada);
+    activo?.classList.remove("cargando");
     poner(false);
   }
 }
 
-// ---------- Billetera y PEN ----------
+// ---------- Pantallas y ruta ----------
 
-iniciarBilleteras($("#billetera"));
+type Pantalla = "conectar" | "inicio" | "nueva" | "detalle";
+const PANTALLAS: Pantalla[] = ["conectar", "inicio", "nueva", "detalle"];
+let pantallaActual: Pantalla | undefined;
 
-async function mostrarCuenta(a: string | undefined): Promise<void> {
-  const el = $("#cuenta");
-  if (!a) {
-    estado(el, "Todavía no conectaste una billetera.");
-    void revisarRetirable(); // oculta el aviso de una cuenta anterior
+function mostrar(p: Pantalla): void {
+  const heroOculto = $("#hero").hidden;
+  $("#hero").hidden = true;
+  $("#app").hidden = false;
+  if (!heroOculto) sincronizarHistoria();
+  for (const x of PANTALLAS) $(`#pantalla-${x}`).hidden = x !== p;
+  if (p === pantallaActual) return;
+  pantallaActual = p;
+  window.scrollTo({ top: 0 });
+  // Al cambiar de pantalla, el foco va al título (lectores de pantalla y teclado).
+  $(`#pantalla-${p} h2`).focus({ preventScroll: true });
+}
+
+// ---------- 1 · Conectar = listo ----------
+
+/** Cuentas que ya tienen cuenta en Testnet, línea de PEN y saldo. */
+const preparadas = new Set<string>();
+let preparando = false;
+
+const estaLista = () => {
+  const a = cuenta();
+  return !!a && preparadas.has(a);
+};
+const revisaBilletera = () => (modoDemo() ? "" : " Revisa tu billetera.");
+
+type PasoPrep = "cuenta" | "pen" | "saldo";
+type EstadoPaso = "pendiente" | "trabajando" | "ok" | "error";
+
+function marcar(p: PasoPrep, e: EstadoPaso): void {
+  const li = $(`#prep-lista li[data-paso="${p}"]`);
+  li.dataset.estado = e;
+  $(".icono-paso", li).textContent = { pendiente: "○", trabajando: "…", ok: "✓", error: "✕" }[e];
+  $(".sr-only", li).textContent = { pendiente: "pendiente", trabajando: "en curso", ok: "listo", error: "con error" }[e];
+}
+
+function pintarConectar(): void {
+  const b = $<HTMLButtonElement>("#btn-conectar");
+  const demo = modoDemo();
+  b.textContent = demo
+    ? preparando
+      ? "Preparando…"
+      : "Reintentar la preparación"
+    : !cuenta()
+      ? "Conectar billetera"
+      : preparando
+        ? "Preparando…"
+        : "Preparar mi cuenta";
+  $("#btn-demo2").hidden = demo;
+  if (!preparando || !demo) {
+    $("#t-conectar").textContent = demo ? "Preparando la demo" : "Conecta tu billetera";
+    $("#texto-conectar").textContent = demo
+      ? "Creamos dos cuentas de prueba, Propietario e Inquilino, y las dejamos listas con soles de prueba. Dura unos segundos."
+      : "Usa tu billetera de Stellar en Testnet (Freighter, xBull, Albedo, LOBSTR…). Al conectarla, dejamos todo listo por ti. Si prefieres, prueba sin billetera.";
+  }
+}
+
+/** Corre solo lo que falta: Friendbot, línea de confianza del PEN y soles de prueba. Devuelve si quedó lista. */
+async function preparar(a: string, navegar = true, titulo = "Preparando tu cuenta"): Promise<boolean> {
+  if (preparando) return false;
+  preparando = true;
+  const b = $<HTMLButtonElement>("#btn-conectar");
+  const el = $("#prep-estado");
+  let enCurso: PasoPrep = "cuenta";
+  let ok = false;
+  for (const p of ["cuenta", "pen", "saldo"] as const) marcar(p, "pendiente");
+  ruta();
+  pintarConectar();
+  try {
+    await accion(
+      el,
+      titulo,
+      async () => {
+        try {
+          enCurso = "cuenta";
+          marcar("cuenta", "trabajando");
+          let est = await revisarCuenta(a);
+          if (!est.existe) {
+            estado(el, "Creando la cuenta de prueba…");
+            await fondearCuenta(a);
+            est = await revisarCuenta(a);
+          }
+          marcar("cuenta", "ok");
+
+          enCurso = "pen";
+          marcar("pen", "trabajando");
+          if (est.saldo === undefined) {
+            estado(el, `Habilitando los soles de prueba…${revisaBilletera()}`);
+            await agregarPen();
+            est = await revisarCuenta(a);
+          }
+          marcar("pen", "ok");
+
+          enCurso = "saldo";
+          marcar("saldo", "trabajando");
+          if (!est.saldo || est.saldo <= 0n) {
+            estado(el, `Pidiendo 10,000 soles de prueba…${revisaBilletera()}`);
+            await pedirPen();
+          }
+          marcar("saldo", "ok");
+        } catch (e) {
+          marcar(enCurso, "error");
+          throw e;
+        }
+        preparadas.add(a);
+        ok = true;
+        if (navegar) window.setTimeout(() => ruta(true), 700);
+        return "Listo: cuenta y soles de prueba.";
+      },
+      [b],
+    );
+  } finally {
+    preparando = false;
+    pintarConectar();
+  }
+  return ok;
+}
+
+$("#btn-conectar").addEventListener("click", () => {
+  if (modoDemo()) {
+    void prepararDemo();
     return;
   }
+  const a = cuenta();
+  if (!a) void conectar();
+  else void preparar(a);
+});
+
+/** Conectar billetera desde cualquier botón: si había demo, se sale de ella primero. */
+function conectarBilletera(): void {
+  if (modoDemo()) {
+    salirDemo();
+    pintarBarraDemo();
+  }
+  ruta();
+  void conectar();
+}
+
+alCambiarCuenta((a) => {
+  pintarBarraDemo();
+  if (!a) {
+    // Al cargar, el kit avisa "sin cuenta": la portada se queda hasta que la persona pulse un botón.
+    if (!$("#app").hidden) ruta(true);
+    return;
+  }
+  if (preparadas.has(a)) {
+    ruta(true);
+    return;
+  }
+  if (modoDemo()) return; // la demo prepara sus dos cuentas por su cuenta
+  void preparar(a);
+});
+
+// ---------- Modo demo ----------
+
+const CLAVE_SESION_DEMO = "fidedigno-demo-activa";
+
+/** Prepara las dos cuentas de prueba, una tras otra, y entra a la app. */
+async function prepararDemo(): Promise<void> {
+  if (preparando) return;
+  const inicial: RolDemo = rolDemoActivo() ?? "propietario";
+  $("#btn-conectar").setAttribute("disabled", "");
+  try {
+    for (const [i, rol] of ROLES_DEMO.entries()) {
+      cambiarRolDemo(rol, true);
+      pintarBarraDemo();
+      const a = cuenta();
+      if (!a || preparadas.has(a)) continue;
+      $("#t-conectar").textContent = `Preparando al ${etiquetaRol(rol)} (${i + 1} de ${ROLES_DEMO.length})`;
+      $("#btn-conectar").removeAttribute("disabled");
+      const ok = await preparar(a, false, `Preparando al ${etiquetaRol(rol)}`);
+      $("#btn-conectar").setAttribute("disabled", "");
+      if (!ok) {
+        cambiarRolDemo(inicial, true);
+        return;
+      }
+    }
+    cambiarRolDemo(inicial, true);
+    pintarBarraDemo();
+    ruta(true);
+  } finally {
+    $("#btn-conectar").removeAttribute("disabled");
+    pintarConectar();
+  }
+}
+
+async function empezarDemo(nueva = false): Promise<void> {
+  const botones = [$<HTMLButtonElement>("#btn-demo"), $<HTMLButtonElement>("#btn-demo2")];
+  const textos = botones.map((b) => b.textContent);
+  botones.forEach((b) => {
+    b.setAttribute("disabled", "");
+    b.classList.add("cargando");
+  });
+  try {
+    await iniciarDemo(nueva);
+    try {
+      sessionStorage.setItem(CLAVE_SESION_DEMO, "1");
+    } catch {
+      // sin sessionStorage: al recargar la página se vuelve a la portada
+    }
+    if (nueva) location.hash = "";
+    pintarBarraDemo();
+    ruta();
+    await prepararDemo();
+  } catch (e) {
+    estado($("#prep-estado"), mensajeDeError(e), "error");
+  } finally {
+    botones.forEach((b, i) => {
+      b.removeAttribute("disabled");
+      b.classList.remove("cargando");
+      b.textContent = textos[i] ?? "";
+    });
+  }
+}
+
+function salirDeLaDemo(): void {
+  try {
+    sessionStorage.removeItem(CLAVE_SESION_DEMO);
+  } catch {
+    // nada
+  }
+  salirDemo();
+  pintarBarraDemo();
+  mostrarHero();
+}
+
+/** Barra fija: "Viendo como: Propietario | Inquilino" y el aviso de que es una demo. */
+function pintarBarraDemo(): void {
+  const barra = $("#demo-barra");
+  const aviso = $("#demo-aviso");
+  if (!modoDemo()) {
+    barra.hidden = true;
+    aviso.hidden = true;
+    barra.replaceChildren();
+    aviso.replaceChildren();
+    return;
+  }
+  if (!barra.firstChild) {
+    barra.innerHTML = `
+      <div class="demo-seg" role="group" aria-label="Viendo como">
+        <span class="demo-viendo">Viendo como</span>
+        ${ROLES_DEMO.map((r) => `<button type="button" class="demo-rol" data-rol="${r}" aria-pressed="false">${etiquetaRol(r)}</button>`).join("")}
+      </div>`;
+    barra.querySelectorAll<HTMLButtonElement>(".demo-rol").forEach((b) =>
+      b.addEventListener("click", () => {
+        if (!preparando) cambiarRolDemo(b.dataset.rol as RolDemo);
+      }),
+    );
+    aviso.innerHTML = `
+      <span>Modo demo · Testnet · claves solo en este navegador</span>
+      <button type="button" class="enlace" data-acto="nueva">Empezar de cero</button>
+      <button type="button" class="enlace" data-acto="salir">Salir de la demo</button>`;
+    $("[data-acto=nueva]", aviso).addEventListener("click", () => void empezarDemo(true));
+    $("[data-acto=salir]", aviso).addEventListener("click", salirDeLaDemo);
+  }
+  barra.hidden = false;
+  aviso.hidden = false;
+  const activo = rolDemoActivo();
+  barra.querySelectorAll<HTMLButtonElement>(".demo-rol").forEach((b) => {
+    const on = b.dataset.rol === activo;
+    b.setAttribute("aria-pressed", String(on));
+    b.classList.toggle("on", on);
+    if (preparando) b.setAttribute("disabled", "");
+    else b.removeAttribute("disabled");
+  });
+}
+
+$("#btn-demo").addEventListener("click", () => void empezarDemo());
+$("#btn-demo2").addEventListener("click", () => void empezarDemo());
+
+// ---------- 2 · Mis garantías ----------
+
+interface Tarjeta {
+  id: bigint;
+  g: Garantia;
+  rol: Rol;
+  extra: Extra;
+}
+
+interface Extra {
+  acuerdo?: Acuerdo;
+  salida?: SalidaPropuesta;
+  prorroga?: Prorroga;
+  histInq?: Historial;
+  histDueno?: Historial;
+}
+
+const opcional = <T,>(p: Promise<T>) => p.catch(() => undefined);
+
+/** Solo lo que el estado puede tener pendiente (menos llamadas a la red en la lista). */
+async function extraDe(id: bigint, g: Garantia): Promise<Extra> {
+  const tag = g.estado.tag;
+  const [acuerdo, salida, prorroga] = await Promise.all([
+    tag === "Reclamada" || tag === "EnDisputa" ? opcional(leer<Acuerdo>("acuerdo", { id })) : undefined,
+    tag === "Activa" ? opcional(leer<SalidaPropuesta>("salida_propuesta", { id })) : undefined,
+    tag === "Activa" ? opcional(leer<Prorroga>("prorroga", { id })) : undefined,
+  ]);
+  return { acuerdo, salida, prorroga };
+}
+
+/** Las garantías ajenas no cambian nunca de partes: se recuerdan para no volver a leerlas. */
+const claveAjenas = (a: string) => `fidedigno:ajenas:${CONFIG.garantia}:${a}`;
+function leerAjenas(a: string): Set<string> {
+  try {
+    return new Set<string>(JSON.parse(localStorage.getItem(claveAjenas(a)) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function guardarAjenas(a: string, s: Set<string>): void {
+  try {
+    localStorage.setItem(claveAjenas(a), JSON.stringify([...s]));
+  } catch {
+    // Sin almacenamiento: solo se pierde el ahorro de lecturas.
+  }
+}
+
+let pedidoInicio = 0;
+
+async function mostrarSaldo(a: string): Promise<void> {
+  const el = $("#cuenta");
   try {
     const s = await saldoPen(a);
     estado(el, `Cuenta ${corta(a)} · ${s === undefined ? "todavía sin PEN" : soles(s)}`, "ok");
   } catch {
-    estado(el, `Cuenta ${corta(a)} · no encontrada en Testnet (puedes cargarle fondos de prueba gratis con Friendbot).`, "error");
+    estado(el, `Cuenta ${corta(a)}`);
   }
-  if (idActual) void cargar(idActual);
-  else void revisarRetirable();
 }
 
-/** Caja para los pagos retenidos, justo debajo de la cuenta. */
-function cajaRetirable(): HTMLElement {
-  let caja = document.getElementById("retirable");
-  if (!caja) {
-    caja = document.createElement("div");
-    caja.id = "retirable";
-    caja.hidden = true;
-    $("#cuenta").after(caja);
-  }
-  return caja;
+function pintarLista(mias: Tarjeta[]): void {
+  const ahora = ahoraSeg();
+  const orden = [...mias].sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  $("#lista").innerHTML = orden
+    .map(({ id, g, rol, extra }) => {
+      const sig = siguienteAccion(g, rol, ahora, extra);
+      const tag = g.estado.tag;
+      const espera = sig.esperando
+        ? `<p class="esperando"${sig.esperando.hasta !== undefined ? ` data-hasta="${sig.esperando.hasta}" data-texto="${esc(sig.esperando.texto)}"` : ""}>${esc(sig.esperando.texto)}</p>`
+        : "";
+      const boton =
+        sig.accion !== "ninguna"
+          ? `<a class="boton" href="#g=${id}">${esc(sig.etiqueta)}</a>`
+          : `<a class="boton secundario" href="#g=${id}">Ver detalle</a>`;
+      return `
+      <article class="tarjeta" data-fase="${vistaBoveda(g).fase}">
+        <div class="tarjeta-top">
+          <a class="tarjeta-titulo" href="#g=${id}">Garantía N.º ${id}</a>
+          <span class="pill">${ROL_TEXTO[rol]}</span>
+        </div>
+        <p class="tarjeta-monto">${soles(g.terminos.monto)}</p>
+        <p class="tarjeta-estado"><span class="pill gris">${ESTADO_PILL[tag]}</span> ${esc(ESTADOS[tag])}</p>
+        ${espera}
+        <div class="row">${boton}</div>
+      </article>`;
+    })
+    .join("");
+  ticTac();
 }
 
-let pedidoRetirable = 0;
+async function cargarInicio(): Promise<void> {
+  const yo = cuenta();
+  if (!yo) return;
+  const mio = ++pedidoInicio;
+  const st = $("#lista-estado");
+  estado(st, "Buscando tus garantías…");
+  void mostrarSaldo(yo);
+  void revisarRetirable();
+  try {
+    const total = await leer<bigint>("total");
+    if (mio !== pedidoInicio) return;
+    const ajenas = leerAjenas(yo);
+    const cola: bigint[] = [];
+    for (let i = total; i >= 1n; i--) if (!ajenas.has(String(i))) cola.push(i);
+    const n = cola.length;
+    const mias: Tarjeta[] = [];
+    let hechos = 0;
+    let fallidas = 0;
+    if (!n) pintarLista(mias);
+    const trabajar = async () => {
+      for (let id = cola.shift(); id !== undefined && mio === pedidoInicio; id = cola.shift()) {
+        try {
+          const g = await leer<Garantia>("obtener", { id });
+          const rol = rolDe(g, yo);
+          if (rol === "observador") ajenas.add(String(id));
+          else {
+            const extra = await extraDe(id, g);
+            if (mio !== pedidoInicio) return;
+            mias.push({ id, g, rol, extra });
+            pintarLista(mias);
+          }
+        } catch {
+          fallidas++;
+        }
+        hechos++;
+        if (mio === pedidoInicio && hechos < n) estado(st, `Buscando tus garantías… ${hechos} de ${n}`);
+      }
+    };
+    await Promise.all([trabajar(), trabajar(), trabajar(), trabajar()]);
+    if (mio !== pedidoInicio) return;
+    guardarAjenas(yo, ajenas);
+    if (fallidas) estado(st, `No se pudieron leer ${fallidas} garantías. Vuelve a cargar para reintentar.`, "error");
+    else if (!mias.length) estado(st, "Todavía no tienes garantías. Crea la primera con «Nueva garantía».");
+    else estado(st, "");
+  } catch (e) {
+    if (mio !== pedidoInicio) return;
+    estado(st, mensajeDeError(e), "error");
+  }
+}
+
+$<HTMLFormElement>("#form-buscar").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const valor = String(new FormData(ev.target as HTMLFormElement).get("id") ?? "").trim();
+  if (!/^\d+$/.test(valor)) {
+    estado($("#lista-estado"), "Escribe solo el número de la garantía (por ejemplo, 1).", "error");
+    return;
+  }
+  location.hash = `g=${valor}`;
+});
 
 /**
  * Si un pago no se pudo enviar a la cuenta conectada (por ejemplo, porque no
  * tenía habilitados los soles), el contrato lo guarda a su nombre. Aquí se
  * muestra y se ofrece retirarlo.
  */
+let pedidoRetirable = 0;
 async function revisarRetirable(): Promise<void> {
-  const caja = cajaRetirable();
+  const caja = $("#retirable");
   const mio = ++pedidoRetirable;
   const a = cuenta();
   let monto = 0n;
@@ -259,9 +748,12 @@ async function revisarRetirable(): Promise<void> {
   }
   caja.hidden = false;
   caja.innerHTML = `
-    <p class="aviso">Tienes ${soles(monto)} por cobrar de una garantía cerrada. No se pudo enviar a tu cuenta, quizás porque no tenía habilitados los soles de prueba. Habilítalos y retíralo cuando quieras.</p>
-    <button type="button">Retirar ${soles(monto)}</button>
-    <p class="status" aria-live="polite"></p>`;
+    <div class="tarjeta destacada">
+      <p><strong>Tienes ${soles(monto)} por cobrar de una garantía cerrada.</strong></p>
+      <p class="muted">No se pudo enviar a tu cuenta, quizás porque no tenía habilitados los soles de prueba. Retíralo cuando quieras.</p>
+      <button type="button" class="grande">Retirar ${soles(monto)}</button>
+      <p class="status" aria-live="polite"></p>
+    </div>`;
   const b = $<HTMLButtonElement>("button", caja);
   const st = $<HTMLElement>(".status", caja);
   b.addEventListener("click", () =>
@@ -270,64 +762,46 @@ async function revisarRetirable(): Promise<void> {
       "Retirando",
       async () => {
         const cobrado = await escribir<bigint>("retirar", { cuenta: a, destino: a });
-        await mostrarCuenta(cuenta());
+        void mostrarSaldo(a);
+        void revisarRetirable();
         return `Listo, retiraste ${soles(cobrado)}.`;
       },
       [b],
     ),
   );
 }
-alCambiarCuenta((a) => void mostrarCuenta(a));
-void mostrarCuenta(undefined);
 
-// Un solo botón: habilita los soles de prueba si hace falta y pide 10,000.
-{
-  const b = $<HTMLButtonElement>("#btn-preparar");
-  const el = $("#pen-estado");
-  b.addEventListener("click", () =>
-    accion(
-      el,
-      "Preparando tu billetera",
-      async () => {
-        const a = cuenta();
-        if (!a) throw new Error("Conecta una billetera primero.");
-        if ((await saldoPen(a)) === undefined) {
-          estado(el, "Paso 1 de 2 · Habilitando los soles de prueba… Revisa tu billetera.");
-          await agregarPen();
-        }
-        estado(el, "Paso 2 de 2 · Pidiendo 10,000 soles de prueba… Revisa tu billetera.");
-        await pedirPen();
-        await mostrarCuenta(cuenta());
-        return "Listo, tu billetera ya tiene soles de prueba.";
-      },
-      [b],
-    ),
-  );
-}
+// ---------- 3 · Nueva garantía ----------
 
-// ---------- Pestañas ----------
-
-for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
-  b.addEventListener("click", () => mostrarTab(b.dataset.tab!));
-}
-function mostrarTab(tab: string): void {
-  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
-    const activa = b.dataset.tab === tab;
-    b.classList.toggle("activo", activa);
-    b.setAttribute("aria-selected", String(activa));
-    $(`#tab-${b.dataset.tab}`).hidden = !activa;
-  }
-}
-
-// ---------- Crear ----------
-
-const fin = $<HTMLInputElement>("#form-crear input[name=fin]");
-fin.valueAsDate = new Date(Date.now() + 365 * 86_400_000);
-const checklistEntrada = checklist("Checklist del acta de entrada, por ambiente");
-$("#checklist-entrada").replaceWith(checklistEntrada);
+const formCrear = $<HTMLFormElement>("#form-crear");
+$<HTMLInputElement>("input[name=fin]", formCrear).valueAsDate = new Date(Date.now() + 365 * 86_400_000);
+const actaEntrada = bloqueActa(
+  "Fotos del acta de entrada (una o más por ambiente)",
+  "acta-entrada.json",
+  "Checklist del acta de entrada, por ambiente",
+);
+$("#acta-entrada").replaceChildren(...actaEntrada.elementos);
 
 // El árbitro de la demostración viene cargado: se toma de la garantía N.º 1.
-const campoArbitro = $<HTMLInputElement>("#form-crear input[name=arbitro]");
+const campoInquilino = $<HTMLInputElement>("input[name=inquilino]", formCrear);
+
+/** En modo demo, el inquilino ya viene cargado con la cuenta de prueba. */
+function prellenarDemo(): void {
+  const ayuda = $("#ayuda-inquilino");
+  if (!modoDemo()) {
+    ayuda.hidden = true;
+    return;
+  }
+  ayuda.hidden = false;
+  if (rolDemoActivo() === "propietario") {
+    const inq = direccionDemo("inquilino");
+    if (inq && !campoInquilino.value.trim()) campoInquilino.value = inq;
+    ayuda.textContent = "Modo demo: ya pusimos la cuenta del Inquilino de prueba.";
+  } else {
+    ayuda.textContent = "Estás viendo como Inquilino. Cambia a Propietario (arriba) para crear la garantía.";
+  }
+}
+const campoArbitro = $<HTMLInputElement>("input[name=arbitro]", formCrear);
 void leer<Garantia>("obtener", { id: 1n })
   .then((g) => {
     if (!campoArbitro.value) campoArbitro.value = g.terminos.arbitro;
@@ -345,20 +819,20 @@ function linkDe(id: bigint): string {
   return `${location.origin}${location.pathname}#g=${id}`;
 }
 
-function mostrarCompartir(id: bigint | undefined): void {
-  const caja = $("#compartir");
+function mostrarCompartir(caja: HTMLElement, id: bigint | undefined): void {
   if (id === undefined) {
     caja.innerHTML = "";
     return;
   }
   const link = linkDe(id);
+  const mensaje = `Hola, te envié una garantía de alquiler en Fidedigno. Revísala y deposita aquí: ${link}`;
   caja.innerHTML = `
     <div class="compartir">
-      <p><strong>3 · Envíale este link al inquilino.</strong> Lo abre, conecta su billetera, revisa los términos y deposita.</p>
+      <p><strong>Envíale este link al inquilino.</strong> Lo abre, conecta su billetera, revisa los términos y deposita.</p>
       <div class="row">
         <input readonly value="${esc(link)}" aria-label="Link de la garantía" />
         <button type="button" class="secondary" data-copiar>Copiar link</button>
-        <a class="boton secundario" href="https://wa.me/?text=${encodeURIComponent(`Tu garantía de alquiler está lista en Fidedigno. Revísala y deposita aquí: ${link}`)}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        <a class="boton secundario" href="https://wa.me/?text=${encodeURIComponent(mensaje)}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
       </div>
       <p class="status" aria-live="polite"></p>
     </div>`;
@@ -373,88 +847,95 @@ function mostrarCompartir(id: bigint | undefined): void {
   });
 }
 
-$<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
+function reiniciarFormulario(): void {
+  formCrear.hidden = false;
+  $("#exito").hidden = true;
+  estado($("#crear-estado"), "");
+}
+
+formCrear.addEventListener("submit", (ev) => {
   ev.preventDefault();
-  const f = new FormData(ev.target as HTMLFormElement);
+  const f = new FormData(formCrear);
   const el = $("#crear-estado");
-  const enviar = $<HTMLButtonElement>("#form-crear button[type=submit]");
-  void accion(el, "Creando la garantía", async () => {
-    const dueno = cuenta();
-    if (!dueno) throw new Error("Conecta una billetera primero.");
-    if (!CONFIG.penSac) throw new Error("La app no está bien configurada.");
-    const renta = aUnidades(String(f.get("renta")));
-    const meses = BigInt(String(f.get("meses")));
-    if (renta * meses < MIN_MONTO) {
-      throw new Error(`La garantía debe ser de al menos ${soles(MIN_MONTO)}. Con esa renta da ${soles(renta * meses)}.`);
-    }
-    const plazos = PLAZOS[String(f.get("plazos")) as keyof typeof PLAZOS];
-    if (!plazos) throw new Error("Elige los plazos.");
-    const piso = await minPlazo().catch(() => MIN_PLAZO);
-    if ([plazos.reclamo, plazos.respuesta, plazos.arbitro].some((p) => p < piso)) {
-      throw new Error(`Este despliegue exige plazos de al menos ${duracion(piso)}. Elige plazos más largos.`);
-    }
-    const arbitro = String(f.get("arbitro") ?? "").trim();
-    if (!arbitro) {
-      ($<HTMLDetailsElement>("#form-crear details.mas")).open = true;
-      campoArbitro.focus();
-      throw new Error("Falta la cuenta del árbitro.");
-    }
-    const contrato = [...($<HTMLInputElement>("#form-crear input[name=contrato]").files ?? [])];
-    const fotos = [...($<HTMLInputElement>("#form-crear input[name=acta]").files ?? [])];
-    const actaJson = actaArchivo(checklistEntrada, "acta-entrada.json");
-    const acta = [...fotos, actaJson];
-    const fin_contrato = finDelDia(String(f.get("fin")));
-    const id = await escribir<bigint>("crear", {
-      dueno,
-      terminos: {
-        inquilino: String(f.get("inquilino")).trim(),
-        arbitro,
-        token: CONFIG.penSac,
-        renta,
-        monto: renta * meses,
-        fin_contrato,
-        plazos,
-        hash_contrato: Buffer.from(
-          await huella(contrato, `Sin contrato adjunto. Renta ${renta}, ${meses} rentas, fin ${fin_contrato}.`),
-        ),
-        acta_entrada: Buffer.from(await hashArchivos(acta)),
-      },
-    });
-    location.hash = `g=${id}`;
-    mostrarTab("ver");
-    $<HTMLInputElement>("#form-buscar input[name=id]").value = String(id);
-    await cargar(id);
-    if (fotos.length) descargar(actaJson);
-    return `Garantía N.º ${id} creada. Ahora envíale el link al inquilino.`;
-  }, [enviar]);
+  const enviar = $<HTMLButtonElement>("button[type=submit]", formCrear);
+  void accion(
+    el,
+    "Creando la garantía",
+    async () => {
+      const dueno = cuenta();
+      if (!dueno) throw new Error("Conecta una billetera primero.");
+      if (!CONFIG.penSac) throw new Error("La app no está bien configurada.");
+      const renta = aUnidades(String(f.get("renta")));
+      const meses = BigInt(String(f.get("meses")));
+      if (renta * meses < MIN_MONTO) {
+        throw new Error(`La garantía debe ser de al menos ${soles(MIN_MONTO)}. Con esa renta da ${soles(renta * meses)}.`);
+      }
+      const plazos = PLAZOS[String(f.get("plazos") ?? "demo") as keyof typeof PLAZOS];
+      if (!plazos) throw new Error("Elige los plazos.");
+      const piso = await minPlazo().catch(() => MIN_PLAZO);
+      if ([plazos.reclamo, plazos.respuesta, plazos.arbitro].some((p) => p < piso)) {
+        throw new Error(`Este despliegue exige plazos de al menos ${duracion(piso)}. Elige plazos más largos.`);
+      }
+      const arbitro = String(f.get("arbitro") ?? "").trim();
+      if (!arbitro) {
+        const avanzado = campoArbitro.closest("details");
+        if (avanzado) avanzado.open = true;
+        campoArbitro.focus();
+        throw new Error("Falta la cuenta del árbitro. Escríbela en «Avanzado».");
+      }
+      const contrato = [...($<HTMLInputElement>("input[name=contrato]", formCrear).files ?? [])];
+      const { archivos: acta, json: actaJson } = await actaEntrada.recoger();
+      const fin_contrato = finDelDia(String(f.get("fin")));
+      const id = await escribir<bigint>("crear", {
+        dueno,
+        terminos: {
+          inquilino: String(f.get("inquilino")).trim(),
+          arbitro,
+          token: CONFIG.penSac,
+          renta,
+          monto: renta * meses,
+          fin_contrato,
+          plazos,
+          hash_contrato: Buffer.from(
+            await huella(contrato, `Sin contrato adjunto. Renta ${renta}, ${meses} rentas, fin ${fin_contrato}.`),
+          ),
+          acta_entrada: Buffer.from(
+            await huella(acta, `Sin acta de entrada adjunta. Renta ${renta}, ${meses} rentas, fin ${fin_contrato}.`),
+          ),
+        },
+      });
+      // El checklist se baja para que el inquilino pueda comprobar que es la misma acta.
+      if (actaJson) descargar(actaJson);
+      formCrear.hidden = true;
+      $("#exito").hidden = false;
+      const botonDemo = $<HTMLButtonElement>("#exito-demo");
+      botonDemo.hidden = !modoDemo();
+      botonDemo.onclick = () => {
+        location.hash = `g=${id}`;
+        cambiarRolDemo("inquilino");
+      };
+      $("#exito-titulo").textContent = modoDemo()
+        ? `Garantía N.º ${id} creada. Ahora ponte en el lugar del inquilino para depositar.`
+        : `Garantía N.º ${id} creada. Ahora envíale el link al inquilino.`;
+      $<HTMLAnchorElement>("#exito-ver").href = `#g=${id}`;
+      mostrarCompartir($("#compartir-nueva"), modoDemo() ? undefined : id);
+      $("#exito").scrollIntoView({ block: "nearest" });
+      return "";
+    },
+    [enviar],
+  );
 });
 
-// ---------- Ver ----------
+// ---------- 4 · Detalle ----------
 
 let idActual: bigint | undefined;
-let reloj: number | undefined;
-
 let pedido = 0; // para descartar respuestas viejas si se buscan números seguidos
 
-$<HTMLFormElement>("#form-buscar").addEventListener("submit", (ev) => {
-  ev.preventDefault();
-  const el = $("#ver-estado");
-  try {
-    const valor = String(new FormData(ev.target as HTMLFormElement).get("id") ?? "").trim();
-    if (!/^\d+$/.test(valor)) throw new Error("Escribe solo el número de la garantía (por ejemplo, 1).");
-    estado($("#accion-estado"), "");
-    void cargar(BigInt(valor));
-  } catch (e) {
-    estado(el, mensajeDeError(e), "error");
-  }
-});
-
-async function cargar(id: bigint): Promise<void> {
+async function cargarDetalle(id: bigint): Promise<void> {
   idActual = id;
   const mio = ++pedido;
   const el = $("#ver-estado");
   try {
-    const opcional = <T,>(p: Promise<T>) => p.catch(() => undefined);
     const [g, acuerdo, salida, prorroga] = await Promise.all([
       leer<Garantia>("obtener", { id }),
       opcional(leer<Acuerdo>("acuerdo", { id })),
@@ -467,57 +948,15 @@ async function cargar(id: bigint): Promise<void> {
       opcional(leer<Historial>("historial", { cuenta: g.dueno })),
     ]);
     if (mio !== pedido) return;
-    pintar(id, g, { acuerdo, salida, prorroga, histInq, histDueno });
+    pintarDetalle(id, g, { acuerdo, salida, prorroga, histInq, histDueno });
     estado(el, "");
-    void revisarRetirable();
   } catch (e) {
     if (mio !== pedido) return;
-    if (reloj) clearInterval(reloj);
     $("#detalle").innerHTML = "";
+    mostrarCompartir($("#compartir"), undefined);
     estado(el, mensajeDeError(e), "error");
   }
 }
-
-/** Abre la garantía del link (#g=4): es lo que recibe el inquilino. */
-function abrirDesdeLink(): void {
-  const m = /^#g=(\d+)$/.exec(location.hash);
-  if (!m) return;
-  const id = BigInt(m[1]!);
-  if (id === idActual) return;
-  mostrarTab("ver");
-  $<HTMLInputElement>("#form-buscar input[name=id]").value = String(id);
-  void cargar(id);
-  $("#app").scrollIntoView({ block: "start" });
-}
-window.addEventListener("hashchange", abrirDesdeLink);
-abrirDesdeLink();
-
-function vence(desde: bigint, plazo: bigint): { fecha: Date; falta: number } {
-  const t = Number(desde + plazo) * 1000;
-  return { fecha: new Date(t), falta: t - Date.now() };
-}
-
-function cuentaRegresiva(ms: number): string {
-  if (ms <= 0) return "venció";
-  const s = Math.floor(ms / 1000);
-  const d = Math.floor(s / 86_400);
-  const h = Math.floor((s % 86_400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const ss = s % 60;
-  return d > 0 ? `${d} d ${h} h ${m} min` : `${h} h ${m} min ${ss} s`;
-}
-
-interface Extra {
-  acuerdo?: Acuerdo;
-  salida?: SalidaPropuesta;
-  prorroga?: Prorroga;
-  histInq?: Historial;
-  histDueno?: Historial;
-}
-
-const fecha = (s: bigint) => new Date(Number(s) * 1000).toLocaleDateString("es-PE");
-const fechaHora = (s: bigint) =>
-  new Date(Number(s) * 1000).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
 
 function textoHistorial(h: Historial | undefined, rol: "inquilino" | "propietario"): string {
   if (!h) return "sin datos";
@@ -529,271 +968,6 @@ function textoHistorial(h: Historial | undefined, rol: "inquilino" | "propietari
   return `${h.como_dueno} garantía(s) cerrada(s) como propietario, reclamó en ${h.con_reclamo}, ${h.disputas} con disputa`;
 }
 
-function pintar(id: bigint, g: Garantia, x: Extra): void {
-  const { acuerdo } = x;
-  const yo = cuenta();
-  const t = g.terminos;
-  const soyDueno = yo === g.dueno;
-  const soyInquilino = yo === t.inquilino;
-  const soyArbitro = yo === t.arbitro;
-  const rol = soyDueno ? "propietario" : soyInquilino ? "inquilino" : soyArbitro ? "árbitro" : "observador";
-  const tag = g.estado.tag;
-  // El link para el inquilino se muestra al propietario mientras falta el depósito.
-  mostrarCompartir(tag === "Creada" && soyDueno ? id : undefined);
-
-  let plazo:{ texto: string; desde: bigint; dur: bigint } | undefined;
-  if (tag === "EnSalida") plazo = { texto: "Plazo de reclamo del propietario", desde: g.salida_en, dur: t.plazos.reclamo };
-  if (tag === "Reclamada") plazo = { texto: "Plazo del inquilino para responder", desde: g.reclamo_en, dur: t.plazos.respuesta };
-  if (tag === "EnDisputa") plazo = { texto: "Plazo del árbitro", desde: g.disputa_en, dur: t.plazos.arbitro };
-
-  const rubros = g.rubros
-    .map((r: Rubro) => `<li>${CONCEPTOS[r.concepto.tag]} · ${soles(r.monto)} <code title="huella de la prueba">${hex(r.prueba).slice(0, 12)}…</code></li>`)
-    .join("");
-
-  $("#detalle").innerHTML = `
-    <article class="card">
-      <h3>Garantía N.º ${id} <span class="pill">${ESTADO_PILL[tag]}</span></h3>
-      <p><strong>${ESTADOS[tag]}</strong></p>
-      ${plazo ? `<p class="reloj" id="reloj">${plazo.texto} · …</p>` : ""}
-      <dl>
-        <dt>Fin del contrato</dt><dd>${fecha(t.fin_contrato)}</dd>
-        <dt>Monto</dt><dd>${soles(t.monto)} (${rentas(t.monto, t.renta)} de ${soles(t.renta)})</dd>
-        <dt>Guardado hoy</dt><dd>${soles(g.saldo)}</dd>
-        <dt>Pagado al propietario</dt><dd>${soles(g.pagado_dueno)}</dd>
-        <dt>Devuelto al inquilino</dt><dd>${soles(g.devuelto_inquilino)}</dd>
-        <dt>Propietario</dt><dd><code>${corta(g.dueno)}</code></dd>
-        <dt>Inquilino</dt><dd><code>${corta(t.inquilino)}</code></dd>
-        <dt>Árbitro</dt><dd><code>${corta(t.arbitro)}</code></dd>
-        <dt>Huella del contrato</dt><dd><code>${hex(t.hash_contrato).slice(0, 16)}…</code></dd>
-        <dt>Huella del acta de entrada</dt><dd><code>${hex(t.acta_entrada).slice(0, 16)}…</code></dd>
-        ${g.acta_salida ? `<dt>Huella del acta de salida</dt><dd><code>${hex(g.acta_salida).slice(0, 16)}…</code></dd>` : ""}
-        ${tag === "Cerrada" && g.hash_cierre ? `<dt>Huella del laudo o acuerdo</dt><dd><code title="${hex(g.hash_cierre)}">${hex(g.hash_cierre).slice(0, 16)}…</code></dd>` : ""}
-      </dl>
-      ${rubros ? `<p><strong>Reclamo por ${soles(g.reclamado)}</strong></p><ul>${rubros}</ul>` : ""}
-      ${x.salida ? `<p class="aviso">Salida anticipada propuesta por ${x.salida.propone === g.dueno ? "el propietario" : "el inquilino"}. Falta que la otra parte la confirme, y hasta entonces no corre ningún plazo.${venceTexto(x.salida.en, t)}</p>` : ""}
-      ${x.prorroga ? `<p class="aviso">Prórroga propuesta por ${x.prorroga.propone === g.dueno ? "el propietario" : "el inquilino"} hasta el ${fecha(x.prorroga.nuevo_fin)}. Falta que la otra parte la apruebe.${venceTexto(x.prorroga.en, t)}</p>` : ""}
-      <div class="historial">
-        <p><strong>Historial verificable</strong> <span class="muted">(lo lleva el contrato, sin datos personales)</span></p>
-        <ul>
-          <li>Inquilino · ${textoHistorial(x.histInq, "inquilino")}</li>
-          <li>Propietario · ${textoHistorial(x.histDueno, "propietario")}</li>
-        </ul>
-      </div>
-      ${acuerdo ? `<p class="aviso">Acuerdo propuesto por ${acuerdo.propone === g.dueno ? "el propietario" : "el inquilino"}, con ${soles(acuerdo.al_dueno)} para el propietario y el resto para el inquilino.</p>` : ""}
-      <p class="muted">Estás viendo como <strong>${rol}</strong>.</p>
-      <div id="acciones"></div>
-    </article>`;
-
-  if (reloj) clearInterval(reloj);
-  if (plazo) {
-    const p = plazo;
-    // Si el plazo vence mientras la página está abierta, se recarga una sola vez
-    // para que aparezcan las acciones nuevas.
-    let corriendo = vence(p.desde, p.dur).falta > 0;
-    const tick = () => {
-      const v = vence(p.desde, p.dur);
-      const r = document.getElementById("reloj");
-      if (r) r.textContent = `${p.texto} · ${cuentaRegresiva(v.falta)} (vence ${v.fecha.toLocaleString("es-PE")})`;
-      if (v.falta <= 0) {
-        clearInterval(reloj);
-        if (corriendo) {
-          corriendo = false;
-          void cargar(id);
-        }
-      }
-    };
-    tick();
-    if (corriendo) reloj = window.setInterval(tick, 1000);
-  }
-
-  acciones(id, g, x, { soyDueno, soyInquilino, soyArbitro });
-}
-
-interface Roles {
-  soyDueno: boolean;
-  soyInquilino: boolean;
-  soyArbitro: boolean;
-}
-
-function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
-  const { acuerdo } = x;
-  const cont = $("#acciones");
-  const st = () => $("#accion-estado");
-  const ocupar = () => [...cont.querySelectorAll<HTMLElement>("button")];
-  const t = g.terminos;
-  const tag = g.estado.tag;
-  const ahora = BigInt(Math.floor(Date.now() / 1000));
-  const yo = cuenta();
-
-  const boton = (texto: string, fn: () => Promise<void>, clase = "") => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = texto;
-    if (clase) b.className = clase;
-    b.addEventListener("click", () =>
-      accion(
-        st(),
-        texto,
-        async () => {
-          await fn();
-          await cargar(id);
-        },
-        ocupar(),
-      ),
-    );
-    cont.append(b);
-  };
-  const archivo = (texto: string, multiple = true): HTMLInputElement => {
-    const l = document.createElement("label");
-    l.className = "file";
-    l.textContent = texto;
-    const i = document.createElement("input");
-    i.setAttribute("aria-label", texto);
-    i.type = "file";
-    i.multiple = multiple;
-    l.append(i);
-    cont.append(l);
-    return i;
-  };
-  const hashDe = async (i: HTMLInputElement) => Buffer.from(await hashArchivos(i.files ?? []));
-
-  if (tag === "Creada" && r.soyInquilino) {
-    cont.append(resumenTerminos(t));
-    // Comprobar el acta es opcional: la huella ya queda en los términos que firma.
-    const det = document.createElement("details");
-    det.innerHTML = `<summary>Comprobar las fotos del acta de entrada (opcional)</summary>`;
-    cont.append(det);
-    const acta = archivo("Las fotos del acta y el archivo acta-entrada.json que te envió el propietario");
-    det.append(acta.parentElement!);
-    const res = document.createElement("p");
-    res.className = "status";
-    res.setAttribute("aria-live", "polite");
-    det.append(res);
-    acta.addEventListener("change", async () => {
-      if (!acta.files?.length) return;
-      const ok = hex(await hashDe(acta)) === hex(t.acta_entrada);
-      estado(res, ok ? "Coincide con el acta que firmó el propietario." : "No coincide. Pídele al propietario las mismas fotos y el mismo archivo.", ok ? "ok" : "error");
-    });
-    // Se firman los términos completos, tal cual están en la cadena.
-    boton(`Depositar ${soles(t.monto)}`, () => escribir("depositar", { id, terminos: t }), "grande");
-  }
-  if (tag === "Creada" && r.soyDueno) {
-    boton("Cancelar garantía", () => escribir("cancelar", { id }), "secondary");
-  }
-  if (tag === "Activa" && (r.soyDueno || r.soyInquilino)) {
-    const det = document.createElement("details");
-    det.innerHTML = `<summary>Checklist del acta de salida (compárala con la de entrada)</summary>`;
-    const lista = checklist("Estado al devolver el inmueble");
-    det.append(lista);
-    cont.append(det);
-    const fotos = archivo("Fotos del acta de salida");
-    const antesDelFin = ahora < t.fin_contrato;
-    boton(
-      antesDelFin
-        ? "Proponer la salida anticipada (la otra parte la confirma)"
-        : "Registrar la salida (devolución del inmueble)",
-      async () => {
-        const actaJson = actaArchivo(lista, "acta-salida.json");
-        const hash = Buffer.from(await hashArchivos([...(fotos.files ?? []), actaJson]));
-        await escribir("registrar_salida", { id, por: yo, acta_salida: hash });
-        descargar(actaJson);
-      },
-    );
-    if (antesDelFin) {
-      const nota = document.createElement("p");
-      nota.className = "muted";
-      nota.textContent = `Antes del fin del contrato (${fecha(t.fin_contrato)}) la salida necesita las dos firmas. Así nadie puede terminar el alquiler a espaldas del otro.`;
-      cont.append(nota);
-    }
-    const sal = x.salida;
-    if (sal && sal.propone !== yo) {
-      boton("Confirmar la salida y firmar la misma acta", () =>
-        escribir("confirmar_salida", { id, por: yo, acta: sal.acta }),
-      );
-    }
-    const pror = x.prorroga;
-    if (pror && pror.propone !== yo) {
-      boton(`Aceptar la prórroga hasta el ${fecha(pror.nuevo_fin)}`, () =>
-        escribir("aceptar_prorroga", { id, por: yo, nuevo_fin: pror.nuevo_fin }),
-      );
-    }
-    const pro = document.createElement("details");
-    pro.innerHTML = `<summary>Proponer una prórroga (renovación del contrato)</summary>`;
-    const nuevoFin = document.createElement("input");
-    nuevoFin.type = "date";
-    nuevoFin.setAttribute("aria-label", "Nuevo fin del contrato");
-    pro.append(nuevoFin);
-    cont.append(pro);
-    boton(
-      "Proponer prórroga",
-      async () => {
-        if (!nuevoFin.value) throw new Error("Elige la nueva fecha de fin.");
-        await escribir("proponer_prorroga", { id, por: yo, nuevo_fin: finDelDia(nuevoFin.value) });
-      },
-      "secondary",
-    );
-  }
-  if (tag === "EnSalida") {
-    const vencida = ahora > g.salida_en + t.plazos.reclamo;
-    if (r.soyDueno && !vencida) {
-      boton("Dar conformidad y devolver todo ya", () => escribir("dar_conformidad", { id }));
-      formReclamo(cont, id, g);
-    }
-    if (vencida) boton("Devolver la garantía al inquilino (venció el plazo de reclamo)", () => escribir("devolver_sin_reclamo", { id }));
-  }
-  if (tag === "Reclamada") {
-    const vencida = ahora > g.reclamo_en + t.plazos.respuesta;
-    if (r.soyInquilino && !vencida) {
-      boton("Aceptar el reclamo", () => escribir("aceptar_reclamo", { id }));
-      boton("Disputar el reclamo", () => escribir("disputar", { id }), "secondary");
-    }
-    if (vencida) boton("Ejecutar el reclamo (el inquilino no respondió)", () => escribir("ejecutar_reclamo_firme", { id }));
-  }
-  if (tag === "EnDisputa") {
-    const vencida = ahora > g.disputa_en + t.plazos.arbitro;
-    if (r.soyArbitro && !vencida) {
-      const monto = document.createElement("input");
-      monto.placeholder = `Monto al propietario (S/, máximo ${soles(g.reclamado)})`;
-      monto.inputMode = "decimal";
-      monto.setAttribute("aria-label", "Monto al propietario en soles");
-      cont.append(monto);
-      const laudo = archivo("Laudo firmado (PDF)", false);
-      boton("Emitir laudo", async () => {
-        await escribir("laudar", { id, al_dueno: aUnidades(monto.value), hash_laudo: await hashDe(laudo) });
-      });
-    }
-    if (vencida) boton("Devolver todo al inquilino (el árbitro no decidió)", () => escribir("liquidar_sin_laudo", { id }));
-  }
-  // El inquilino ya no puede proponer un acuerdo si venció su plazo de respuesta (FueraDePlazo).
-  const plazoInquilinoVencido = tag === "Reclamada" && r.soyInquilino && ahora > g.reclamo_en + t.plazos.respuesta;
-  if ((tag === "Reclamada" || tag === "EnDisputa") && (r.soyDueno || r.soyInquilino) && !plazoInquilinoVencido) {
-    if (acuerdo && acuerdo.propone !== yo) {
-      boton(`Aceptar el acuerdo (${soles(acuerdo.al_dueno)} al propietario)`, () =>
-        escribir("aceptar_acuerdo", { id, por: yo, al_dueno: acuerdo.al_dueno, hash: acuerdo.hash }),
-      );
-    }
-    const det = document.createElement("details");
-    det.innerHTML = `<summary>Proponer un acuerdo (por ejemplo, lo firmado en la conciliación gratuita del MINJUS)</summary>`;
-    const monto = document.createElement("input");
-    monto.placeholder = `Monto al propietario (S/, máximo ${soles(g.saldo)})`;
-    monto.inputMode = "decimal";
-    monto.setAttribute("aria-label", "Monto al propietario en soles");
-    det.append(monto);
-    cont.append(det);
-    const doc = archivo("Acta de conciliación o documento del acuerdo", false);
-    det.append(doc.parentElement!);
-    boton("Proponer acuerdo", async () => {
-      await escribir("proponer_acuerdo", { id, por: yo, al_dueno: aUnidades(monto.value), hash: await hashDe(doc) });
-    }, "secondary");
-  }
-  if (!cont.children.length && tag !== "Cerrada" && tag !== "Cancelada") {
-    cont.innerHTML = `<p class="muted">No hay firmas pendientes para tu cuenta. Igual puedes renovar el almacenamiento de esta garantía en la red, algo que cualquiera puede hacer.</p>`;
-  }
-  if (tag !== "Cerrada" && tag !== "Cancelada") {
-    boton("Renovar almacenamiento en la red", () => escribir("extender", { id }), "secondary renovar");
-  }
-}
-
 /** Cuándo vence una propuesta de salida o de prórroga (como en el contrato). */
 function venceTexto(en: bigint | undefined, t: Terminos): string {
   if (en === undefined) return "";
@@ -801,37 +975,425 @@ function venceTexto(en: bigint | undefined, t: Terminos): string {
   return ` Si nadie la acepta, vence el ${fechaHora(en + vigencia)}.`;
 }
 
-/** Lo que firma el inquilino al depositar, en palabras. */
-function resumenTerminos(t: Terminos): HTMLElement {
-  const div = document.createElement("div");
-  div.className = "terminos";
-  const corto = [t.plazos.reclamo, t.plazos.respuesta, t.plazos.arbitro].some((x) => x < 48n * 3600n);
-  div.innerHTML = `
-    <p><strong>Antes de depositar, revisa lo que firmas.</strong></p>
-    <dl>
-      <dt>Monto a depositar</dt><dd>${soles(t.monto)}</dd>
-      <dt>Renta mensual</dt><dd>${soles(t.renta)}</dd>
-      <dt>Fin del contrato</dt><dd>${fecha(t.fin_contrato)}</dd>
-      <dt>Plazo del propietario para reclamar</dt><dd>${duracion(t.plazos.reclamo)}</dd>
-      <dt>Plazo del inquilino para responder</dt><dd>${duracion(t.plazos.respuesta)}</dd>
-      <dt>Plazo del árbitro para decidir</dt><dd>${duracion(t.plazos.arbitro)}</dd>
-      <dt>Cuenta del árbitro</dt><dd><code>${esc(t.arbitro)}</code></dd>
-    </dl>
-    ${corto ? `<p class="aviso">Ojo, hay plazos de menos de 48 horas. Eso solo tiene sentido en una demostración. En producción el contrato exigiría al menos ${duracion(MIN_PLAZO_PRODUCCION)}.</p>` : ""}`;
-  return div;
+/** La bóveda del detalle se conserva entre pantallas para poder animar los cambios de estado. */
+let bvDetalle: Boveda | undefined;
+let bvId: bigint | undefined;
+let bvFase: Fase | undefined;
+
+const DE_TEXTO: Record<DeQuien, string> = {
+  propietario: "Propietario",
+  inquilino: "Inquilino",
+  árbitro: "Árbitro",
+  cualquiera: "cualquiera de las partes",
+};
+
+function fraseDe(g: Garantia, fase: Fase): string {
+  if (fase === "devuelta") return "La garantía volvió completa al inquilino.";
+  if (fase === "dividida") {
+    return `La garantía se repartió: ${soles(g.pagado_dueno)} para el propietario y ${soles(g.devuelto_inquilino)} para el inquilino.`;
+  }
+  return ESTADOS[g.estado.tag];
 }
 
-function formReclamo(cont: HTMLElement, id: bigint, g: Garantia): void {
+function pintarDetalle(id: bigint, g: Garantia, x: Extra): void {
+  const yo = cuenta();
+  const t = g.terminos;
+  const rol = rolDe(g, yo);
+  const tag = g.estado.tag;
+  const ahora = ahoraSeg();
+  const vista = vistaBoveda(g);
+  const turno = turnoDe(g, x, ahora);
+  // El link para el inquilino se muestra al propietario mientras falta el depósito.
+  mostrarCompartir($("#compartir"), tag === "Creada" && rol === "propietario" && !modoDemo() ? id : undefined);
+
+  const rubros = g.rubros
+    .map((r: Rubro) => `<li>${CONCEPTOS[r.concepto.tag]} · ${soles(r.monto)} <code title="huella de la prueba">${hex(r.prueba).slice(0, 12)}…</code></li>`)
+    .join("");
+
+  const tercero = tag === "EnSalida" ? "Salida" : tag === "Reclamada" ? "Reclamo" : tag === "EnDisputa" ? "Disputa" : "Salida o reclamo";
+  const pasos = ["Creada", "Activa", tercero, "Cerrada"];
+  const actual = paso(tag);
+  const linea = pasos
+    .map((p, i) => {
+      const hecho = i < actual || (tag === "Cerrada" && i === actual);
+      const clase = hecho ? "hecho" : i === actual ? "actual" : "";
+      return `<li class="${clase}"${i === actual ? ' aria-current="step"' : ""}><span class="n" aria-hidden="true">${hecho ? "✓" : i + 1}</span>${p}</li>`;
+    })
+    .join("");
+
+  const corto = [t.plazos.reclamo, t.plazos.respuesta, t.plazos.arbitro].some((p) => p < 48n * 3600n);
+
+  // Banner: de quién es el turno y cuánto falta.
+  let banner: string;
+  if (turno.de) {
+    const mio = turno.de === rol;
+    const vence = turno.plazo ? turno.plazo.desde + turno.plazo.dur : undefined;
+    // Un plazo ya vencido no lleva reloj: la pantalla pasa a "Devolver garantía".
+    const reloj =
+      turno.plazo && vence !== undefined && turno.de !== "cualquiera"
+        ? `<span class="turno-reloj" data-vence="${vence}" data-dur="${turno.plazo.dur}" role="timer"></span>`
+        : turno.plazo
+          ? `<span class="turno-reloj fin">el plazo ya venció</span>`
+          : "";
+    const cambiar =
+      modoDemo() && (turno.de === "propietario" || turno.de === "inquilino") && turno.de !== rolDemoActivo()
+        ? `<button type="button" class="turno-cambiar" data-rol="${turno.de}">Ver como ${etiquetaRol(turno.de)}</button>`
+        : "";
+    banner = `
+      <div class="turno${mio ? " es-mio" : ""}" data-de="${turno.de}">
+        <div class="turno-txt">
+          <p class="turno-de">Turno de: ${esc(DE_TEXTO[turno.de])}${mio ? ` <span class="turno-tu">tú</span>` : ""}${reloj ? ` · ${reloj}` : ""}</p>
+          <p class="turno-que">${esc(turno.queHacer)}</p>
+        </div>
+        ${cambiar}
+      </div>`;
+  } else {
+    banner = `<div class="turno quieto"><div class="turno-txt"><p class="turno-que">${esc(turno.queHacer)}</p></div></div>`;
+  }
+
+  $("#detalle").innerHTML = `
+    <article class="escena-tarjeta" data-fase="${vista.fase}">
+      <header class="escena-top">
+        <h3>Garantía N.º ${id}</h3>
+        <span class="pill">${ESTADO_PILL[tag]}</span>
+        ${yo ? `<span class="pill gris">${ROL_TEXTO[rol]}</span>` : ""}
+      </header>
+      ${banner}
+      <div id="bv-slot"></div>
+      <p class="escena-frase">${esc(fraseDe(g, vista.fase))}</p>
+      <ol class="linea" aria-label="Avance de la garantía">${linea}</ol>
+    </article>
+    <article class="card accion-card">
+      ${tag === "Cancelada" ? `<p class="aviso">Esta garantía se canceló antes del depósito.</p>` : ""}
+      ${tag === "Creada" && rol === "inquilino" && corto ? `<p class="aviso">Ojo, hay plazos de menos de 48 horas. Eso solo tiene sentido en una demostración. En producción el contrato exigiría al menos ${duracion(MIN_PLAZO_PRODUCCION)}.</p>` : ""}
+      ${rubros ? `<p><strong>Reclamo por ${soles(g.reclamado)}</strong></p><ul>${rubros}</ul>` : ""}
+      ${x.salida ? `<p class="aviso">Salida anticipada propuesta por ${x.salida.propone === g.dueno ? "el propietario" : "el inquilino"}. Falta que la otra parte la confirme, y hasta entonces no corre ningún plazo.${venceTexto(x.salida.en, t)}</p>` : ""}
+      ${x.prorroga ? `<p class="aviso">Prórroga propuesta por ${x.prorroga.propone === g.dueno ? "el propietario" : "el inquilino"} hasta el ${fecha(x.prorroga.nuevo_fin)}. Falta que la otra parte la apruebe.${venceTexto(x.prorroga.en, t)}</p>` : ""}
+      ${x.acuerdo ? `<p class="aviso">Acuerdo propuesto por ${x.acuerdo.propone === g.dueno ? "el propietario" : "el inquilino"}, con ${soles(x.acuerdo.al_dueno)} para el propietario y el resto para el inquilino.</p>` : ""}
+      <div id="acciones"></div>
+    </article>
+    <details class="huellas">
+      <summary>Detalles del contrato</summary>
+      <dl>
+        <dt>Monto</dt><dd>${soles(t.monto)} (${rentas(t.monto, t.renta)} de ${soles(t.renta)})</dd>
+        <dt>Guardado hoy</dt><dd>${soles(g.saldo)}</dd>
+        <dt>Fin del contrato</dt><dd>${fecha(t.fin_contrato)}</dd>
+        <dt>Propietario</dt><dd><code>${corta(g.dueno)}</code></dd>
+        <dt>Inquilino</dt><dd><code>${corta(t.inquilino)}</code></dd>
+        <dt>Árbitro</dt><dd><code>${corta(t.arbitro)}</code></dd>
+        <dt>Plazos</dt><dd>${duracion(t.plazos.reclamo)} para reclamar, ${duracion(t.plazos.respuesta)} para responder, ${duracion(t.plazos.arbitro)} para el árbitro</dd>
+        <dt>Pagado al propietario</dt><dd>${soles(g.pagado_dueno)}</dd>
+        <dt>Devuelto al inquilino</dt><dd>${soles(g.devuelto_inquilino)}</dd>
+        <dt>Huella del contrato</dt><dd><code>${hex(t.hash_contrato).slice(0, 16)}…</code></dd>
+        <dt>Huella del acta de entrada</dt><dd><code>${hex(t.acta_entrada).slice(0, 16)}…</code></dd>
+        ${g.acta_salida ? `<dt>Huella del acta de salida</dt><dd><code>${hex(g.acta_salida).slice(0, 16)}…</code></dd>` : ""}
+        ${tag === "Cerrada" && g.hash_cierre ? `<dt>Huella del laudo o acuerdo</dt><dd><code title="${hex(g.hash_cierre)}">${hex(g.hash_cierre).slice(0, 16)}…</code></dd>` : ""}
+      </dl>
+      <div class="historial">
+        <p><strong>Historial verificable</strong> <span class="muted">(lo lleva el contrato, sin datos personales)</span></p>
+        <ul>
+          <li>Inquilino · ${textoHistorial(x.histInq, "inquilino")}</li>
+          <li>Propietario · ${textoHistorial(x.histDueno, "propietario")}</li>
+        </ul>
+      </div>
+    </details>`;
+
+  // La bóveda: se vuelve a poner en la pantalla nueva y anima solo si cambió de fase mientras la mirabas.
+  bvDetalle ??= crearBoveda();
+  $("#bv-slot").append(bvDetalle.el);
+  const animar = bvId === id && bvFase !== undefined && bvFase !== vista.fase;
+  const total = g.pagado_dueno + g.devuelto_inquilino;
+  bvDetalle.anillo(undefined);
+  bvDetalle.poner(
+    {
+      ...vista,
+      monto: soles(vista.abierta ? (total > 0n ? total : t.monto) : t.monto),
+      total: total > 0n ? total : t.monto,
+      yo: rol === "propietario" || rol === "inquilino" ? rol : undefined,
+    },
+    animar,
+  );
+  bvId = id;
+  bvFase = vista.fase;
+
+  $("#detalle")
+    .querySelectorAll<HTMLButtonElement>(".turno-cambiar")
+    .forEach((b) => b.addEventListener("click", () => cambiarRolDemo(b.dataset.rol as RolDemo)));
+
+  montarAcciones(id, g, x, rol, ahora);
+  ticTac();
+}
+
+// ---------- Acciones del detalle ----------
+
+interface Construida {
+  campos: HTMLElement[];
+  ejecutar: () => Promise<void>;
+}
+
+function campoArchivo(texto: string, multiple = true): { label: HTMLLabelElement; input: HTMLInputElement } {
+  const label = document.createElement("label");
+  label.className = "file";
+  label.textContent = texto;
+  const input = document.createElement("input");
+  input.setAttribute("aria-label", texto);
+  input.type = "file";
+  input.multiple = multiple;
+  label.append(input);
+  return { label, input };
+}
+
+function campoMonto(maximo: bigint, rotulo = "Monto al propietario en soles"): HTMLInputElement {
+  const monto = document.createElement("input");
+  monto.placeholder = `Monto al propietario (S/, máximo ${soles(maximo)})`;
+  monto.inputMode = "decimal";
+  monto.setAttribute("aria-label", rotulo);
+  return monto;
+}
+
+const hashDe = async (i: HTMLInputElement) => Buffer.from(await hashArchivos(i.files ?? []));
+
+/** Campos y firma de cada acción posible. La decisión de cuál mostrar la toma flujo.ts. */
+function construir(a: AccionId, id: bigint, g: Garantia, x: Extra): Construida {
+  const t = g.terminos;
+  const yo = cuenta();
+  const vacia: Construida = { campos: [], ejecutar: async () => {} };
+  const simple = (metodo: string, args: Record<string, unknown> = { id }): Construida => ({
+    campos: [],
+    ejecutar: async () => {
+      await escribir(metodo, args);
+    },
+  });
+
+  switch (a) {
+    case "depositar":
+      // Se firman los términos completos, tal cual están en la cadena.
+      return simple("depositar", { id, terminos: t });
+    case "cancelar":
+      return simple("cancelar");
+    case "confirmar_salida": {
+      const sal = x.salida;
+      if (!sal) return vacia;
+      return simple("confirmar_salida", { id, por: yo, acta: sal.acta });
+    }
+    case "proponer_salida":
+    case "registrar_salida": {
+      const acta = bloqueActa("Fotos del acta de salida (opcional)", "acta-salida.json", "Estado al devolver el inmueble");
+      const nota = document.createElement("p");
+      nota.className = "muted";
+      nota.textContent =
+        a === "proponer_salida"
+          ? `Antes del fin del contrato (${fecha(t.fin_contrato)}) la salida necesita las dos firmas. Así nadie puede terminar el alquiler a espaldas del otro.`
+          : "Registra la devolución del inmueble. Desde ahí corre el plazo de reclamo.";
+      return {
+        campos: [nota, ...acta.elementos],
+        ejecutar: async () => {
+          const { archivos, json } = await acta.recoger();
+          const hash = Buffer.from(await huella(archivos, `Sin acta de salida adjunta. Garantía N.º ${id}.`));
+          await escribir("registrar_salida", { id, por: yo, acta_salida: hash });
+          if (json) descargar(json);
+        },
+      };
+    }
+    case "aceptar_prorroga": {
+      const pror = x.prorroga;
+      if (!pror) return vacia;
+      return simple("aceptar_prorroga", { id, por: yo, nuevo_fin: pror.nuevo_fin });
+    }
+    case "proponer_prorroga": {
+      const l = document.createElement("label");
+      l.textContent = "Nuevo fin del contrato";
+      const nuevoFin = document.createElement("input");
+      nuevoFin.type = "date";
+      l.append(nuevoFin);
+      return {
+        campos: [l],
+        ejecutar: async () => {
+          if (!nuevoFin.value) throw new Error("Elige la nueva fecha de fin.");
+          await escribir("proponer_prorroga", { id, por: yo, nuevo_fin: finDelDia(nuevoFin.value) });
+        },
+      };
+    }
+    case "dar_conformidad":
+      return simple("dar_conformidad");
+    case "reclamar": {
+      const r = camposReclamo();
+      return {
+        campos: [r.elemento],
+        ejecutar: async () => {
+          const rubros = await r.leer();
+          const total = rubros.reduce((s, y) => s + y.monto, 0n);
+          if (total > g.saldo) throw new Error(`El reclamo (${soles(total)}) supera la garantía (${soles(g.saldo)}).`);
+          await escribir("reclamar", { id, rubros });
+        },
+      };
+    }
+    case "devolver_sin_reclamo":
+      return simple("devolver_sin_reclamo");
+    case "aceptar_reclamo":
+      return simple("aceptar_reclamo");
+    case "disputar":
+      return simple("disputar");
+    case "ejecutar_reclamo_firme":
+      return simple("ejecutar_reclamo_firme");
+    case "laudar": {
+      const monto = campoMonto(g.reclamado);
+      const laudo = campoArchivo("Laudo firmado (PDF)", false);
+      return {
+        campos: [monto, laudo.label],
+        ejecutar: async () => {
+          await escribir("laudar", { id, al_dueno: aUnidades(monto.value), hash_laudo: await hashDe(laudo.input) });
+        },
+      };
+    }
+    case "liquidar_sin_laudo":
+      return simple("liquidar_sin_laudo");
+    case "aceptar_acuerdo": {
+      const ac = x.acuerdo;
+      if (!ac) return vacia;
+      return simple("aceptar_acuerdo", { id, por: yo, al_dueno: ac.al_dueno, hash: ac.hash });
+    }
+    case "proponer_acuerdo": {
+      const nota = document.createElement("p");
+      nota.className = "muted";
+      nota.textContent = "Por ejemplo, lo firmado en la conciliación gratuita del MINJUS.";
+      const monto = campoMonto(g.saldo);
+      const doc = campoArchivo("Acta de conciliación o documento del acuerdo", false);
+      return {
+        campos: [nota, monto, doc.label],
+        ejecutar: async () => {
+          await escribir("proponer_acuerdo", { id, por: yo, al_dueno: aUnidades(monto.value), hash: await hashDe(doc.input) });
+        },
+      };
+    }
+    case "extender":
+      return simple("extender");
+    case "ninguna":
+      return vacia;
+  }
+}
+
+function montarAcciones(id: bigint, g: Garantia, x: Extra, rol: Rol, ahora: bigint): void {
+  const cont = $("#acciones");
+  const st = () => $("#accion-estado");
+  const ocupar = () => [...cont.querySelectorAll<HTMLElement>("button")];
+  const tag = g.estado.tag;
+  estado(st(), "");
+
+  const correr = (etiqueta: string, ejecutar: () => Promise<void>, activo?: HTMLElement) =>
+    accion(
+      st(),
+      etiqueta,
+      async () => {
+        await ejecutar();
+        await cargarDetalle(id);
+      },
+      ocupar(),
+      activo,
+    );
+  const boton = (etiqueta: string, ejecutar: () => Promise<void>, clase: string): HTMLButtonElement => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = etiqueta;
+    b.className = clase;
+    b.addEventListener("click", () => void correr(etiqueta, ejecutar, b));
+    return b;
+  };
+
+  if (!cuenta()) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent = "Estás viendo esta garantía sin billetera. Conéctala para firmar.";
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "grande";
+    b.textContent = "Conectar billetera";
+    b.addEventListener("click", conectarBilletera);
+    cont.append(p, b);
+    return;
+  }
+
+  const sig = siguienteAccion(g, rol, ahora, x);
+  const todas = accionesDisponibles(g, rol, ahora, x);
+
+  // Si es el inquilino y falta depositar, puede comprobar el acta antes de firmar.
+  if (tag === "Creada" && rol === "inquilino") cont.append(comprobarActa(g.terminos));
+
+  const principal = todas.find((a) => a.accion === sig.accion);
+  if (principal) {
+    const c = construir(principal.accion, id, g, x);
+    cont.append(...c.campos, boton(principal.etiqueta, c.ejecutar, "grande"));
+  } else if (sig.esperando) {
+    const p = document.createElement("p");
+    p.className = "esperando";
+    p.textContent = sig.esperando.texto;
+    cont.append(p);
+  } else if (tag !== "Cerrada" && tag !== "Cancelada") {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.textContent =
+      rol === "observador" ? "Tu cuenta no es parte de esta garantía." : "No tienes firmas pendientes en esta garantía.";
+    cont.append(p);
+  }
+
+  const resto = todas.filter((a) => a.accion !== sig.accion);
+  if (!resto.length) return;
+  const mas = document.createElement("details");
+  mas.className = "mas-opciones";
+  mas.innerHTML = `<summary>Más opciones</summary>`;
+  // Si el propietario puede reclamar, el formulario queda a la vista.
+  const abrirReclamo = !principal || principal.accion === "dar_conformidad";
+  for (const a of resto) {
+    const c = construir(a.accion, id, g, x);
+    if (!c.campos.length) {
+      mas.append(boton(a.etiqueta, c.ejecutar, "secondary"));
+      continue;
+    }
+    const d = document.createElement("details");
+    d.className = "opcion";
+    const s = document.createElement("summary");
+    s.textContent = a.etiqueta;
+    d.append(s, ...c.campos, boton(a.etiqueta, c.ejecutar, ""));
+    if (a.accion === "reclamar" && abrirReclamo && tag === "EnSalida") {
+      d.open = true;
+      mas.open = true;
+    }
+    mas.append(d);
+  }
+  cont.append(mas);
+}
+
+/** Comprobar el acta de entrada es opcional: la huella ya queda en los términos que firma. */
+function comprobarActa(t: Terminos): HTMLElement {
   const det = document.createElement("details");
-  det.innerHTML = `
-    <summary>Reclamar (solo por renta impaga, servicios, daños o limpieza, con prueba)</summary>
-    <p class="muted">Lo que no reclames regresa al inquilino de inmediato.</p>
+  det.innerHTML = `<summary>Comprobar el acta de entrada (opcional)</summary>`;
+  const acta = campoArchivo("Las fotos del acta y el archivo acta-entrada.json que te envió el propietario");
+  const res = document.createElement("p");
+  res.className = "status";
+  res.setAttribute("aria-live", "polite");
+  det.append(acta.label, res);
+  acta.input.addEventListener("change", async () => {
+    if (!acta.input.files?.length) return;
+    const ok = hex(await hashArchivos(acta.input.files)) === hex(t.acta_entrada);
+    estado(
+      res,
+      ok ? "Coincide con el acta que firmó el propietario." : "No coincide. Pídele al propietario las mismas fotos y el mismo archivo.",
+      ok ? "ok" : "error",
+    );
+  });
+  return det;
+}
+
+/** Formulario de reclamo por rubros (renta, servicios, daños, limpieza), cada uno con su prueba. */
+function camposReclamo(): { elemento: HTMLElement; leer: () => Promise<{ concepto: { tag: ConceptoTag; values: undefined }; monto: bigint; prueba: Buffer }[]> } {
+  const div = document.createElement("div");
+  div.className = "reclamo";
+  div.innerHTML = `
+    <p class="muted">Solo por renta impaga, servicios, daños o limpieza, con prueba. Lo que no reclames regresa al inquilino de inmediato.</p>
     <p class="aviso"><strong>El desgaste normal por uso no se cobra.</strong> Daños y limpieza se comparan con el acta de entrada, y la prueba (fotos, boletas, presupuestos) no puede contradecirla.</p>
     <div class="rubros"></div>
-    <button type="button" class="secondary" data-mas>+ Agregar otro concepto</button>
-    <button type="button" data-enviar>Firmar y reclamar</button>`;
-  cont.append(det);
-  const lista = $(".rubros", det);
+    <button type="button" class="secondary" data-mas>+ Agregar otro concepto</button>`;
+  const lista = $(".rubros", div);
   const agregar = () => {
     const fila = document.createElement("div");
     fila.className = "rubro";
@@ -842,10 +1404,10 @@ function formReclamo(cont: HTMLElement, id: bigint, g: Garantia): void {
     lista.append(fila);
   };
   agregar();
-  $("[data-mas]", det).addEventListener("click", agregar);
-  const enviar = $<HTMLButtonElement>("[data-enviar]", det);
-  enviar.addEventListener("click", () =>
-    accion($("#accion-estado"), "Reclamando", async () => {
+  $("[data-mas]", div).addEventListener("click", agregar);
+  return {
+    elemento: div,
+    leer: async () => {
       const rubros = [];
       for (const fila of lista.querySelectorAll<HTMLElement>(".rubro")) {
         const sel = $<HTMLSelectElement>("select", fila).value as ConceptoTag;
@@ -857,13 +1419,146 @@ function formReclamo(cont: HTMLElement, id: bigint, g: Garantia): void {
           prueba: Buffer.from(await hashArchivos(files)),
         });
       }
-      const total = rubros.reduce((s, x) => s + x.monto, 0n);
-      if (total > g.saldo) throw new Error(`El reclamo (${soles(total)}) supera la garantía (${soles(g.saldo)}).`);
-      await escribir("reclamar", { id, rubros });
-      await cargar(id);
-    }, [...cont.querySelectorAll<HTMLElement>("button")]),
-  );
+      return rubros;
+    },
+  };
 }
+
+// ---------- Cuenta regresiva ----------
+
+/** Cada segundo actualiza los relojes de la pantalla. Cuando uno vence, recarga la pantalla una vez. */
+function ticTac(): void {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-vence]")) {
+    const vence = Number(BigInt(el.dataset.vence ?? "0")) * 1000;
+    const dur = Number(BigInt(el.dataset.dur ?? "1")) * 1000;
+    const falta = vence - Date.now();
+    el.textContent = falta > 0 ? `quedan ${cuentaCorta(falta / 1000)}` : "venció";
+    bvDetalle?.anillo(falta > 0 ? falta / dur : 0);
+    // Un segundo y medio de margen: el contrato cuenta en segundos enteros.
+    if (falta <= -1500 && !el.dataset.vencido) {
+      el.dataset.vencido = "1";
+      ruta(true);
+    }
+  }
+  for (const el of document.querySelectorAll<HTMLElement>("[data-hasta]")) {
+    const falta = Number(BigInt(el.dataset.hasta ?? "0")) * 1000 - Date.now();
+    el.textContent = `${el.dataset.texto ?? ""} · ${cuentaRegresiva(falta)}${falta > 0 ? ` (vence ${new Date(Date.now() + falta).toLocaleString("es-PE")})` : ""}`;
+    // Un segundo de margen: el contrato cuenta en segundos enteros.
+    if (falta <= -1500 && !el.dataset.vencido) {
+      el.dataset.vencido = "1";
+      ruta(true);
+    }
+  }
+}
+window.setInterval(ticTac, 1000);
+
+// ---------- Portada: bóveda viva ----------
+
+const heroEl = $("#hero");
+const heroBv = crearBoveda();
+$("#hero-bv").append(heroBv.el);
+let detenerHistoria: (() => void) | undefined;
+
+/** Arranca o frena la historia de la portada según se vea o no. Sin animación si la persona la desactivó. */
+function sincronizarHistoria(): void {
+  detenerHistoria?.();
+  detenerHistoria = undefined;
+  if (heroEl.hidden || document.hidden) return;
+  if (reducido()) {
+    heroBv.poner(
+      { fase: "guardada", llenadoBp: 10_000, inquilinoBp: 0, duenoBp: 0, abierta: false, monto: "S/ 6,712.00", total: 6712n * 10_000_000n },
+      false,
+    );
+    heroEl.dataset.paso = "2";
+    return;
+  }
+  detenerHistoria = heroBv.historia((n) => {
+    heroEl.dataset.paso = String(n);
+  });
+}
+
+function mostrarHero(): void {
+  $("#app").hidden = true;
+  heroEl.hidden = false;
+  pantallaActual = undefined;
+  window.scrollTo({ top: 0 });
+  sincronizarHistoria();
+}
+
+/** La bóveda se inclina hacia donde apunta el puntero. */
+function inclinarCon(zona: HTMLElement, bv: () => Boveda | undefined): void {
+  zona.addEventListener("pointermove", (ev) => {
+    if (reducido()) return;
+    const b = bv();
+    if (!b) return;
+    const r = b.el.getBoundingClientRect();
+    const x = (ev.clientX - (r.left + r.width / 2)) / Math.max(r.width, 280);
+    const y = (ev.clientY - (r.top + r.height / 2)) / Math.max(r.height, 280);
+    b.inclinar(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y)));
+  });
+  zona.addEventListener("pointerleave", () => bv()?.inclinar(0, 0));
+}
+inclinarCon(heroEl, () => heroBv);
+inclinarCon($("#pantalla-detalle"), () => bvDetalle);
+document.addEventListener("visibilitychange", sincronizarHistoria);
+window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", sincronizarHistoria);
+sincronizarHistoria();
+
+// ---------- Ruta ----------
+
+function ruta(forzar = false): void {
+  const m = /^#g=(\d+)$/.exec(location.hash);
+  if (m) {
+    // Quien ya conectó pero todavía no está listo termina de preparar su cuenta antes de ver la garantía.
+    if (cuenta() && !estaLista()) {
+      mostrar("conectar");
+      pintarConectar();
+      return;
+    }
+    const venia = pantallaActual;
+    mostrar("detalle");
+    const id = BigInt(m[1]!);
+    if (forzar || venia !== "detalle" || id !== idActual) void cargarDetalle(id);
+    return;
+  }
+  if (!estaLista()) {
+    mostrar("conectar");
+    pintarConectar();
+    return;
+  }
+  if (location.hash === "#nueva") {
+    if (pantallaActual !== "nueva") reiniciarFormulario();
+    mostrar("nueva");
+    prellenarDemo();
+    return;
+  }
+  const venia = pantallaActual;
+  mostrar("inicio");
+  if (forzar || venia !== "inicio") void cargarInicio();
+}
+
+window.addEventListener("hashchange", () => ruta());
+
+$("#btn-empezar").addEventListener("click", conectarBilletera);
+
+// El link #g=ID (lo que recibe el inquilino) entra directo a la garantía.
+if (/^#g=\d+$/.test(location.hash)) ruta();
+
+// Si la demo estaba en marcha en esta pestaña (o se abre un link de garantía y hay una demo guardada), se retoma.
+{
+  let enMarcha = false;
+  try {
+    enMarcha = sessionStorage.getItem(CLAVE_SESION_DEMO) === "1";
+  } catch {
+    // nada
+  }
+  if (hayDemoGuardada()) {
+    if (enMarcha || /^#g=\d+$/.test(location.hash)) void empezarDemo();
+    else $("#btn-demo").textContent = "Continuar la demo";
+  }
+}
+
+iniciarBilleteras($("#billetera"));
 
 // ---------- Cláusula ----------
 
@@ -886,4 +1581,3 @@ $("#btn-copiar").addEventListener("click", async () => {
     estado(el, "No se pudo copiar. Selecciona el texto y cópialo a mano.", "error");
   }
 });
-
