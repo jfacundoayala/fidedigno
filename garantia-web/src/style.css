@@ -85,12 +85,20 @@ a {
   white-space: nowrap;
 }
 
-.sobre-stellar strong {
-  color: var(--text);
+.sobre-stellar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
-.sobre-stellar:hover strong {
-  color: var(--accent);
+.sobre-stellar img,
+.pie-marca img {
+  display: block;
+  height: auto;
+}
+
+.sobre-stellar:hover img {
+  opacity: 0.75;
 }
 
 @media (max-width: 560px) {
@@ -106,8 +114,8 @@ a {
   gap: 0.6rem;
 }
 
-.pie-marca img {
-  border-radius: 50%;
+.pie-marca {
+  flex-wrap: wrap;
 }
 
 .red {

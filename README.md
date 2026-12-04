@@ -149,7 +149,7 @@ docs/                  proyecto, investigación, evidencia en Testnet y trabajo 
 
 ## Equipo
 
-- Facundo Ayala ([@jfacundoayala](https://github.com/jfacundoayala))
+- Juan Facundo Ayala ([@jfacundoayala](https://github.com/jfacundoayala))
 - Daniel Marron ([@yughiyami](https://github.com/yughiyami))
 
 ## Uso de IA

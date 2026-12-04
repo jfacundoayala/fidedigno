@@ -22,7 +22,7 @@ Del otro lado está Jorge, propietario de ese mismo departamento. Su inquilino a
 
 ## Quiénes somos
 
-- Facundo Ayala
+- Juan Facundo Ayala
 - Daniel Marron
 
 Somos un equipo chico que combina construcción técnica con conocimiento del mercado peruano. No partimos de una tecnología buscando un problema. Partimos de una pelea que se repite al final de cada contrato de alquiler.
