@@ -280,18 +280,25 @@ async function revisarRetirable(): Promise<void> {
 alCambiarCuenta((a) => void mostrarCuenta(a));
 void mostrarCuenta(undefined);
 
-for (const [id, texto, fn] of [
-  ["#btn-trust", "Habilitando soles de prueba", agregarPen],
-  ["#btn-canilla", "Pidiendo soles de prueba", pedirPen],
-] as const) {
-  const b = $<HTMLButtonElement>(id);
+// Un solo botón: habilita los soles de prueba si hace falta y pide 10,000.
+{
+  const b = $<HTMLButtonElement>("#btn-preparar");
+  const el = $("#pen-estado");
   b.addEventListener("click", () =>
     accion(
-      $("#pen-estado"),
-      texto,
+      el,
+      "Preparando tu billetera",
       async () => {
-        await fn();
+        const a = cuenta();
+        if (!a) throw new Error("Conecta una billetera primero.");
+        if ((await saldoPen(a)) === undefined) {
+          estado(el, "Paso 1 de 2 · Habilitando los soles de prueba… Revisa tu billetera.");
+          await agregarPen();
+        }
+        estado(el, "Paso 2 de 2 · Pidiendo 10,000 soles de prueba… Revisa tu billetera.");
+        await pedirPen();
         await mostrarCuenta(cuenta());
+        return "Listo, tu billetera ya tiene soles de prueba.";
       },
       [b],
     ),
@@ -319,6 +326,53 @@ fin.valueAsDate = new Date(Date.now() + 365 * 86_400_000);
 const checklistEntrada = checklist("Checklist del acta de entrada, por ambiente");
 $("#checklist-entrada").replaceWith(checklistEntrada);
 
+// El árbitro de la demostración viene cargado: se toma de la garantía N.º 1.
+const campoArbitro = $<HTMLInputElement>("#form-crear input[name=arbitro]");
+void leer<Garantia>("obtener", { id: 1n })
+  .then((g) => {
+    if (!campoArbitro.value) campoArbitro.value = g.terminos.arbitro;
+  })
+  .catch(() => {});
+
+/** Huella de los archivos elegidos, o de un texto fijo si no se eligió ninguno. */
+async function huella(archivos: File[], sinArchivos: string): Promise<Uint8Array> {
+  const lista = archivos.length ? archivos : [new File([sinArchivos], "sin-archivos.txt")];
+  return hashArchivos(lista);
+}
+
+/** Link que abre la garantía directo (lo que el propietario le manda al inquilino). */
+function linkDe(id: bigint): string {
+  return `${location.origin}${location.pathname}#g=${id}`;
+}
+
+function mostrarCompartir(id: bigint | undefined): void {
+  const caja = $("#compartir");
+  if (id === undefined) {
+    caja.innerHTML = "";
+    return;
+  }
+  const link = linkDe(id);
+  caja.innerHTML = `
+    <div class="compartir">
+      <p><strong>3 · Envíale este link al inquilino.</strong> Lo abre, conecta su billetera, revisa los términos y deposita.</p>
+      <div class="row">
+        <input readonly value="${esc(link)}" aria-label="Link de la garantía" />
+        <button type="button" class="secondary" data-copiar>Copiar link</button>
+        <a class="boton secundario" href="https://wa.me/?text=${encodeURIComponent(`Tu garantía de alquiler está lista en Fidedigno. Revísala y deposita aquí: ${link}`)}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+      </div>
+      <p class="status" aria-live="polite"></p>
+    </div>`;
+  const st = $<HTMLElement>(".status", caja);
+  $("[data-copiar]", caja).addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      estado(st, "Link copiado", "ok");
+    } catch {
+      estado(st, "No se pudo copiar. Selecciona el link y cópialo a mano.", "error");
+    }
+  });
+}
+
 $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const f = new FormData(ev.target as HTMLFormElement);
@@ -339,29 +393,39 @@ $<HTMLFormElement>("#form-crear").addEventListener("submit", (ev) => {
     if ([plazos.reclamo, plazos.respuesta, plazos.arbitro].some((p) => p < piso)) {
       throw new Error(`Este despliegue exige plazos de al menos ${duracion(piso)}. Elige plazos más largos.`);
     }
-    const contrato = $<HTMLInputElement>("#form-crear input[name=contrato]").files!;
-    const fotos = $<HTMLInputElement>("#form-crear input[name=acta]").files!;
+    const arbitro = String(f.get("arbitro") ?? "").trim();
+    if (!arbitro) {
+      ($<HTMLDetailsElement>("#form-crear details.mas")).open = true;
+      campoArbitro.focus();
+      throw new Error("Falta la cuenta del árbitro.");
+    }
+    const contrato = [...($<HTMLInputElement>("#form-crear input[name=contrato]").files ?? [])];
+    const fotos = [...($<HTMLInputElement>("#form-crear input[name=acta]").files ?? [])];
     const actaJson = actaArchivo(checklistEntrada, "acta-entrada.json");
     const acta = [...fotos, actaJson];
+    const fin_contrato = finDelDia(String(f.get("fin")));
     const id = await escribir<bigint>("crear", {
       dueno,
       terminos: {
         inquilino: String(f.get("inquilino")).trim(),
-        arbitro: String(f.get("arbitro")).trim(),
+        arbitro,
         token: CONFIG.penSac,
         renta,
         monto: renta * meses,
-        fin_contrato: finDelDia(String(f.get("fin"))),
+        fin_contrato,
         plazos,
-        hash_contrato: Buffer.from(await hashArchivos(contrato)),
+        hash_contrato: Buffer.from(
+          await huella(contrato, `Sin contrato adjunto. Renta ${renta}, ${meses} rentas, fin ${fin_contrato}.`),
+        ),
         acta_entrada: Buffer.from(await hashArchivos(acta)),
       },
     });
+    location.hash = `g=${id}`;
     mostrarTab("ver");
     $<HTMLInputElement>("#form-buscar input[name=id]").value = String(id);
     await cargar(id);
-    descargar(actaJson);
-    return `Garantía N.º ${id} creada. Envíale al inquilino el número, las fotos y el archivo acta-entrada.json que se acaba de descargar.`;
+    if (fotos.length) descargar(actaJson);
+    return `Garantía N.º ${id} creada. Ahora envíale el link al inquilino.`;
   }, [enviar]);
 });
 
@@ -414,6 +478,20 @@ async function cargar(id: bigint): Promise<void> {
   }
 }
 
+/** Abre la garantía del link (#g=4): es lo que recibe el inquilino. */
+function abrirDesdeLink(): void {
+  const m = /^#g=(\d+)$/.exec(location.hash);
+  if (!m) return;
+  const id = BigInt(m[1]!);
+  if (id === idActual) return;
+  mostrarTab("ver");
+  $<HTMLInputElement>("#form-buscar input[name=id]").value = String(id);
+  void cargar(id);
+  $("#app").scrollIntoView({ block: "start" });
+}
+window.addEventListener("hashchange", abrirDesdeLink);
+abrirDesdeLink();
+
 function vence(desde: bigint, plazo: bigint): { fecha: Date; falta: number } {
   const t = Number(desde + plazo) * 1000;
   return { fecha: new Date(t), falta: t - Date.now() };
@@ -460,8 +538,10 @@ function pintar(id: bigint, g: Garantia, x: Extra): void {
   const soyArbitro = yo === t.arbitro;
   const rol = soyDueno ? "propietario" : soyInquilino ? "inquilino" : soyArbitro ? "árbitro" : "observador";
   const tag = g.estado.tag;
+  // El link para el inquilino se muestra al propietario mientras falta el depósito.
+  mostrarCompartir(tag === "Creada" && soyDueno ? id : undefined);
 
-  let plazo: { texto: string; desde: bigint; dur: bigint } | undefined;
+  let plazo:{ texto: string; desde: bigint; dur: bigint } | undefined;
   if (tag === "EnSalida") plazo = { texto: "Plazo de reclamo del propietario", desde: g.salida_en, dur: t.plazos.reclamo };
   if (tag === "Reclamada") plazo = { texto: "Plazo del inquilino para responder", desde: g.reclamo_en, dur: t.plazos.respuesta };
   if (tag === "EnDisputa") plazo = { texto: "Plazo del árbitro", desde: g.disputa_en, dur: t.plazos.arbitro };
@@ -579,15 +659,23 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
 
   if (tag === "Creada" && r.soyInquilino) {
     cont.append(resumenTerminos(t));
-    const acta = archivo("Las mismas fotos del acta de entrada y el archivo acta-entrada.json que te envió el propietario");
-    boton("Confirmar acta y depositar", async () => {
-      const hash = await hashDe(acta);
-      if (hex(hash) !== hex(t.acta_entrada)) {
-        throw new Error("El acta no coincide con la que firmó el propietario. Usa las mismas fotos y el mismo archivo acta-entrada.json.");
-      }
-      // Se firman los términos completos, tal cual están en la cadena.
-      await escribir("depositar", { id, terminos: t });
+    // Comprobar el acta es opcional: la huella ya queda en los términos que firma.
+    const det = document.createElement("details");
+    det.innerHTML = `<summary>Comprobar las fotos del acta de entrada (opcional)</summary>`;
+    cont.append(det);
+    const acta = archivo("Las fotos del acta y el archivo acta-entrada.json que te envió el propietario");
+    det.append(acta.parentElement!);
+    const res = document.createElement("p");
+    res.className = "status";
+    res.setAttribute("aria-live", "polite");
+    det.append(res);
+    acta.addEventListener("change", async () => {
+      if (!acta.files?.length) return;
+      const ok = hex(await hashDe(acta)) === hex(t.acta_entrada);
+      estado(res, ok ? "Coincide con el acta que firmó el propietario." : "No coincide. Pídele al propietario las mismas fotos y el mismo archivo.", ok ? "ok" : "error");
     });
+    // Se firman los términos completos, tal cual están en la cadena.
+    boton(`Depositar ${soles(t.monto)}`, () => escribir("depositar", { id, terminos: t }), "grande");
   }
   if (tag === "Creada" && r.soyDueno) {
     boton("Cancelar garantía", () => escribir("cancelar", { id }), "secondary");

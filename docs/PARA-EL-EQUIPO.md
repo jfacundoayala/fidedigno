@@ -123,7 +123,7 @@ Los archivos nunca salen del celular o la computadora. La web calcula su huella 
 ### Pruébala en dos minutos
 
 1. Abre **Ver una garantía** y busca la **N.º 1**, la **N.º 2** o la **N.º 3**. Son los tres casos reales de Testnet (laudo, devolución automática y acuerdo).
-2. Para crear una propia, instala Freighter en modo Testnet, fondea la cuenta con Friendbot y toca **Habilitar soles de prueba** y después **Pedir 10,000 soles de prueba**. Repite con una segunda cuenta, que será el inquilino.
+2. Para crear una propia, instala Freighter en modo Testnet, fondea la cuenta con Friendbot y toca **Preparar mi billetera**, que habilita los soles de prueba y te da 10,000. Repite con una segunda cuenta, que será el inquilino. Al crear la garantía sale un link para enviarle al inquilino, que lo abre y deposita.
 3. Con la primera cuenta crea una garantía con los **plazos de demo** de tres minutos.
 4. Con la segunda cuenta revisa los términos, deposita y propone la salida.
 5. Vuelve a la primera cuenta y confirma esa salida. Si no reclamas, al vencer la ventana cualquiera puede devolver el 100% al inquilino.

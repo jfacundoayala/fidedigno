@@ -110,15 +110,21 @@
     </section>
 
     <main>
+      <ol class="flujo" aria-label="Cómo funciona">
+        <li><span>1</span>Prepara tu billetera</li>
+        <li><span>2</span>El propietario crea la garantía</li>
+        <li><span>3</span>Le comparte el link al inquilino</li>
+        <li><span>4</span>El inquilino revisa y deposita</li>
+      </ol>
+
       <section class="card preparar">
         <div>
-          <h2>Prepara tu billetera</h2>
-          <p class="muted">Conecta tu billetera de Stellar en Testnet (Freighter, xBull, Albedo, LOBSTR…) y pide soles de prueba.</p>
+          <h2>1 · Prepara tu billetera</h2>
+          <p class="muted">Conecta tu billetera de Stellar en Testnet (Freighter, xBull, Albedo, LOBSTR…). Con un botón habilitas los soles de prueba y recibes 10,000.</p>
           <p id="cuenta" class="status" role="status"></p>
         </div>
         <div class="row">
-          <button id="btn-trust" type="button" class="secondary">1 · Habilitar soles de prueba</button>
-          <button id="btn-canilla" type="button" class="secondary">2 · Pedir 10,000 soles de prueba</button>
+          <button id="btn-preparar" type="button" class="secondary">Preparar mi billetera</button>
         </div>
         <p id="pen-estado" class="status" role="status"></p>
       </section>
@@ -130,12 +136,10 @@
       </nav>
 
       <section id="tab-crear" class="card" role="tabpanel" aria-labelledby="btn-tab-crear">
-        <h2>Crear una garantía</h2>
-        <p class="muted">Primero firma el propietario. Después, el inquilino confirma la misma acta y hace el depósito.</p>
+        <h2>2 · Crear una garantía</h2>
+        <p class="muted">Firma el propietario. Al terminar recibes un link para el inquilino, que lo abre, revisa los términos y deposita.</p>
         <form id="form-crear">
           <label>Cuenta Stellar del inquilino (empieza con G) <input name="inquilino" required placeholder="G…" /></label>
-          <label>Cuenta Stellar del árbitro (empieza con G) <input name="arbitro" required placeholder="G…" aria-describedby="ayuda-arbitro" /></label>
-          <small id="ayuda-arbitro">El árbitro único que ambos eligen (por ejemplo, uno designado por Arbitra Perú).</small>
           <div class="grid2">
             <label>Renta mensual (S/) <input name="renta" required inputmode="decimal" value="3356" /></label>
             <label>Garantía en rentas
@@ -155,18 +159,24 @@
               </select>
             </label>
           </div>
-          <label class="file">Contrato de alquiler (PDF) <input name="contrato" type="file" accept=".pdf,application/pdf" required /></label>
-          <div id="checklist-entrada"></div>
-          <label class="file">Fotos del acta de entrada (una o más por ambiente) <input name="acta" type="file" multiple required aria-describedby="ayuda-acta" /></label>
-          <small id="ayuda-acta">Los archivos no salen de tu dispositivo. Solo se guarda su huella (hash), junto con la del checklist.
-            Al crear la garantía se descarga <code>acta-entrada.json</code>. Envíaselo al inquilino con las fotos para que firme la misma acta.</small>
-          <button type="submit" class="grande">Firmar el acta y crear la garantía</button>
+          <details class="mas">
+            <summary>Árbitro, contrato y acta de entrada (opcional)</summary>
+            <label>Cuenta Stellar del árbitro (empieza con G) <input name="arbitro" placeholder="G…" aria-describedby="ayuda-arbitro" /></label>
+            <small id="ayuda-arbitro">Viene cargado el árbitro de la demostración. En un alquiler real va el árbitro único que ambos eligen (por ejemplo, uno designado por Arbitra Perú).</small>
+            <label class="file">Contrato de alquiler (PDF) <input name="contrato" type="file" accept=".pdf,application/pdf" /></label>
+            <div id="checklist-entrada"></div>
+            <label class="file">Fotos del acta de entrada (una o más por ambiente) <input name="acta" type="file" multiple aria-describedby="ayuda-acta" /></label>
+            <small id="ayuda-acta">Los archivos no salen de tu dispositivo. Solo se guarda su huella (hash), junto con la del checklist.
+              Si subes fotos, se descarga <code>acta-entrada.json</code> para que el inquilino pueda comprobar que es la misma acta.</small>
+          </details>
+          <button type="submit" class="grande">Firmar y crear la garantía</button>
         </form>
         <p id="crear-estado" class="status" role="status"></p>
       </section>
 
       <section id="tab-ver" class="card" role="tabpanel" aria-labelledby="btn-tab-ver" hidden>
         <h2>Ver una garantía</h2>
+        <div id="compartir"></div>
         <p class="muted">Prueba con la N.º 1 (reclamo, disputa y decisión del árbitro), la N.º 2 (volvió sola) o la N.º 3 (acuerdo entre las partes).</p>
         <form id="form-buscar" class="row">
           <input name="id" required inputmode="numeric" placeholder="Número de garantía" aria-label="Número de garantía" />

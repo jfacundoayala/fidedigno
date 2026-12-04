@@ -113,7 +113,7 @@ npm install
 npm run dev        # http://localhost:5175
 ```
 
-La web usa el despliegue público de Testnet. Para crear una garantía propia, conecta una billetera de Testnet como Freighter, fondéala con Friendbot, toca **Habilitar soles de prueba** y **Pedir 10,000 soles de prueba**, y repite con una segunda cuenta que hará de inquilino. Los **plazos de demo** son de tres minutos.
+La web usa el despliegue público de Testnet. Para crear una garantía propia, conecta una billetera de Testnet como Freighter, fondéala con Friendbot, toca **Preparar mi billetera** y repite con una segunda cuenta que hará de inquilino. Al crear la garantía sale un link para el inquilino, que lo abre y deposita. Los **plazos de demo** son de tres minutos.
 
 ## Real vs simulado
 
