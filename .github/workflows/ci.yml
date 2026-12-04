@@ -38,7 +38,7 @@ jobs:
           sha256sum out/fidedigno_garantia.wasm
 
   web:
-    name: Web (tipos y build)
+    name: Web (tipos, pruebas y build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,4 +53,5 @@ jobs:
           cache: npm
           cache-dependency-path: garantia-web/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - run: npm test
       - run: npm run build
