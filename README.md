@@ -171,6 +171,7 @@ Quienes **reemplazan la garantía** (Finaer y Hoggax en Argentina, SURA y AVLA e
 | **Activo** | PEN como activo clásico con su **Stellar Asset Contract**. El contrato lo usa con `token::Client` (SEP-41) y lo recibe en el constructor, así nadie infla el historial con un token inventado. En Testnet, la canilla `contracts/pen-prueba` es admin del SAC |
 | **Pagos** | Depósito, devoluciones y pagos al propietario son transferencias del SAC que se ven en la evidencia |
 | **Cuentas** | Líneas de confianza con `changeTrust` en Horizon y firmas con **Stellar Wallets Kit** (Freighter, xBull, Albedo, LOBSTR, Hana y otras). Cada persona paga sus comisiones |
+| **Identidad (SEP-1)** | La web publica [`stellar.toml`](https://fidedigno-codember.vercel.app/.well-known/stellar.toml) con la organización y el PEN de prueba, y la cuenta emisora apunta a ese dominio. Así los exploradores y las billeteras muestran quién emite el token |
 | **Mainnet** | El PEN de **Anclap** (`PEN:GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN`), cuyo `stellar.toml` lo declara respaldado en soles, con `status="live"` y SEP-24 (consultado el 3/12/2026) |
 
 ## 6. Arquitectura
@@ -233,6 +234,7 @@ Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
 - **Lecturas en paralelo** y recarga automática cuando vence un plazo.
 - **Accesible.** Pestañas con roles ARIA, foco visible, contraste revisado y animación que se puede pausar.
 - **Montos al estilo peruano.** S/ 6,712.00, con coma de miles y punto decimal.
+- **Política de seguridad estricta.** La CSP solo deja correr scripts propios, impide que otra página la muestre en un marco y cierra los formularios hacia afuera. Así una inyección no puede pedirle firmas a la billetera.
 
 ### Cómo lo verificamos
 

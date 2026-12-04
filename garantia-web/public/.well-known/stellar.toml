@@ -1,0 +1,22 @@
+# Archivo SEP-1 de Fidedigno. Todo vive en Testnet y el PEN es de prueba, sin valor.
+VERSION="2.7.0"
+NETWORK_PASSPHRASE="Test SDF Network ; September 2015"
+ACCOUNTS=["GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF"]
+
+[DOCUMENTATION]
+ORG_NAME="Fidedigno"
+ORG_URL="https://fidedigno-codember.vercel.app"
+ORG_LOGO="https://fidedigno-codember.vercel.app/favicon.svg"
+ORG_DESCRIPTION="Garantía de alquiler en soles sobre Stellar. Proyecto del Stellar Codember Perú 2026, solo en Testnet."
+ORG_GITHUB="jfacundoayala/fidedigno"
+
+[[CURRENCIES]]
+code="PEN"
+issuer="GB25IFHOLW3IIYW6UPJG7VKHCDPCCWMA27W2455JK5HVLUJPKE4HI4JF"
+contract="CAY3C6CMHGXCGRIBMOL7OFAGALTWRAIQXR7IODKSAVUS7L4MZPGVIDCZ"
+status="test"
+display_decimals=2
+name="Sol peruano de prueba"
+desc="Token de prueba en Testnet, sin valor. Representa soles solo para probar las garantías de Fidedigno."
+image="https://fidedigno-codember.vercel.app/favicon.svg"
+is_asset_anchored=false
