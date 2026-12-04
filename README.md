@@ -19,9 +19,10 @@
 | | |
 |---|---|
 | **App en vivo** | **[fidedigno-codember.vercel.app](https://fidedigno-codember.vercel.app)**. Entra a **Ver una garantía** y busca la N.º 1, la N.º 2 o la N.º 3 |
+| **Repositorio** | [github.com/jfacundoayala/fidedigno](https://github.com/jfacundoayala/fidedigno) |
 | Contrato | [`CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC`](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) en Stellar Testnet, con **código verificado** en stellar.expert y "Verified Build" en [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) |
-| Demo en la red | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/GARANTIA-TESTNET.md`](docs/evidencia/GARANTIA-TESTNET.md) |
-| Video | Pendiente |
+| **Demo en la red** | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/GARANTIA-TESTNET.md`](docs/evidencia/GARANTIA-TESTNET.md) |
+| **Video demo** | Pendiente |
 | Proyecto completo | Historia, cliente ideal, por qué ahora, por qué nosotros y modelo de negocio en [`docs/PROYECTO.md`](docs/PROYECTO.md) |
 | Investigación | De dónde sale cada regla y proyectos parecidos en [`docs/INVESTIGACION.md`](docs/INVESTIGACION.md) |
 
