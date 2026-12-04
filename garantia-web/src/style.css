@@ -70,10 +70,18 @@ a {
 
 .logo {
   display: block;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 50%;
-  object-fit: cover;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 22%;
+}
+
+.logo-hero {
+  display: block;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin-bottom: 1rem;
+  border-radius: 22%;
+  box-shadow: 0 8px 24px rgba(11, 107, 76, 0.25);
 }
 
 .sobre-stellar {

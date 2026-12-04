@@ -1,3 +1,5 @@
+<p align="center"><img src="garantia-web/public/logo-256.png" alt="Logo de Fidedigno" width="112" /></p>
+
 # Fidedigno — garantía de alquiler en soles sobre Stellar
 
 > En Perú la garantía de alquiler queda en manos del propietario y vuelve si él quiere. Fidedigno la guarda en un contrato de Stellar sin administrador, donde solo se descuenta lo que se prueba y, si nadie reclama a tiempo, el dinero vuelve solo al inquilino.
