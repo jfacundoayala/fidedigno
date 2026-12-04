@@ -26,7 +26,7 @@ Fidedigno guarda la garantía del alquiler en un contrato de Stellar con reglas 
 
 *Un caso ilustrativo con cifras reales de Lima.*
 
-Lucía alquila en Jesús María y entregó dos meses de garantía. Al irse deja todo en orden y el propietario deja de contestar. Para recuperar su plata le quedan una carta notarial y un juicio que cuesta más que lo que reclama.
+Lucía alquila en Jesús María y entregó dos meses de garantía. Al irse deja todo en orden y el propietario deja de contestar. Para recuperar su dinero le quedan una carta notarial y un juicio que cuesta más que lo que reclama.
 
 Jorge, el propietario, tuvo antes un inquilino que se fue debiendo tres meses de renta y la luz, y la garantía en efectivo ya se había gastado.
 
