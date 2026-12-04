@@ -22,10 +22,8 @@ Del otro lado está Jorge, propietario de ese mismo departamento. Su inquilino a
 
 ## Quiénes somos
 
-| Integrante | Rol |
-|---|---|
-| **Facundo Ayala** | Diseñó y construyó el contrato inteligente, la aplicación web y la investigación legal y de mercado |
-| **Daniel Marron**, Arequipa, Perú | Aportó la idea y la lluvia de ideas desde la realidad del alquiler en Perú, y se suma a la validación con usuarios |
+- Facundo Ayala
+- Daniel Marron
 
 Somos un equipo chico que combina construcción técnica con conocimiento del mercado peruano. No partimos de una tecnología buscando un problema. Partimos de una pelea que se repite al final de cada contrato de alquiler.
 
@@ -109,6 +107,7 @@ La pregunta correcta es qué ganamos frente a una cuenta bancaria, un escribano 
 | **PEN y su Stellar Asset Contract** | El depósito, los descuentos y las devoluciones son transferencias del sol tokenizado |
 | **Cuentas y líneas de confianza** | Cada persona habilita el PEN en su cuenta mediante Horizon |
 | **Stellar Wallets Kit** | Permite firmar con Freighter, xBull, Albedo, LOBSTR y otras billeteras |
+| **Stellar Raven** | Comparamos la idea con el directorio de proyectos, las postulaciones al SCF y los hackatones de Stellar. Ningún proyecto ofrece garantías de alquiler con reglas locales y en soles |
 | **Anclas (mainnet)** | El PEN de Anclap, respaldado en soles, con depósito y retiro bancario por SEP-24 |
 
 ## Modelo de negocio
@@ -194,7 +193,7 @@ Los identificadores, las transacciones y la verificación del código están en 
 
 ### Límites que reconocemos
 
-El contrato no juzga si una prueba es verdadera. Limita cuánto se puede descontar y garantiza el derecho a disputar. Tampoco hay todavía notificaciones automáticas, y el producto corre en Testnet con PEN de prueba. La lista completa está en la sección de limitaciones del README.
+El contrato no juzga si una prueba es verdadera. Limita cuánto se puede descontar y garantiza el derecho a disputar. Tampoco hay todavía notificaciones automáticas, y el producto corre en Testnet con PEN de prueba. La lista completa está en la sección Límites del README.
 
 ---
 

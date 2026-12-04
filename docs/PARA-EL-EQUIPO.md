@@ -234,10 +234,8 @@ stateDiagram-v2
 
 ## 12. Equipo
 
-| Integrante | Rol |
-|---|---|
-| **Facundo Ayala** (@jfacundoayala) | Contrato, web, investigación y documentación |
-| **Daniel Marron** (@yughiyami), Arequipa | Idea y lluvia de ideas desde la realidad del alquiler en Perú, y validación con usuarios |
+- Facundo Ayala (@jfacundoayala)
+- Daniel Marron (@yughiyami)
 
 Usamos asistencia de IA en la investigación, el código y la documentación, y revisamos las fuentes una por una. El repositorio empezó el 26/11 con otra propuesta del mismo evento, que quedó en la etiqueta `trabajo-previo-verificacion` y de la que la garantía no depende.
 
