@@ -69,15 +69,45 @@ a {
 }
 
 .logo {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-family: "Fraunces", Georgia, serif;
-  font-size: 1.15rem;
+  display: block;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.sobre-stellar {
+  margin-left: auto;
+  margin-right: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sobre-stellar strong {
+  color: var(--text);
+}
+
+.sobre-stellar:hover strong {
+  color: var(--accent);
+}
+
+@media (max-width: 560px) {
+  .sobre-stellar {
+    display: none;
+  }
+}
+
+.pie-marca {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.pie-marca img {
+  border-radius: 50%;
 }
 
 .red {

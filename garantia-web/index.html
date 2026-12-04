@@ -7,7 +7,11 @@
     <meta name="description" content="La garantía de alquiler en soles, protegida por un contrato de Stellar. Vuelve sola si nadie reclama y solo se descuenta con prueba." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:title" content="Fidedigno · Tu garantía de alquiler vuelve sola" />
+    <meta property="og:description" content="La garantía de alquiler en soles, protegida por un contrato de Stellar." />
+    <meta property="og:image" content="https://fidedigno-codember.vercel.app/logo.jpg" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" media="print" onload="this.media='all'" />
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" /></noscript>
     <link rel="stylesheet" href="/src/style.css" />
@@ -16,10 +20,11 @@
     <header class="nav">
       <div class="nav-in">
         <a class="marca" href="#">
-          <span class="logo" aria-hidden="true">F</span>
+          <img class="logo" src="/logo-128.png" alt="" width="36" height="36" />
           <span>Fidedigno</span>
           <span class="red">Testnet</span>
         </a>
+        <a class="sobre-stellar" href="https://stellar.org" target="_blank" rel="noopener">Construido sobre <strong>Stellar</strong></a>
         <div id="billetera"></div>
       </div>
     </header>
@@ -201,6 +206,10 @@
     </main>
 
     <footer>
+      <p class="pie-marca">
+        <img src="/logo-128.png" alt="" width="40" height="40" />
+        <span>Fidedigno · Construido sobre <a href="https://stellar.org" target="_blank" rel="noopener"><strong>Stellar</strong></a> con contratos Soroban</span>
+      </p>
       <p>
         Prototipo para Stellar Codember Perú 2026. En Testnet el PEN es de prueba. En mainnet se usarían
         soles digitales de una empresa regulada, que permita cargarlos y retirarlos desde un banco (SEP-24).
