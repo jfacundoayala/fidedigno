@@ -143,12 +143,9 @@ docs/                  proyecto, investigación, evidencia en Testnet y trabajo 
 
 ## Límites
 
-- El contrato no juzga si una prueba es verdadera. Guarda su huella, pone un techo y deja disputar.
-- No hay avisos todavía. Si el inquilino no responde a tiempo, el reclamo queda firme.
-- El árbitro lo propone el propietario. El inquilino lo ve antes de depositar y puede no aceptar.
-- El historial es por cuenta. Quien controla varias cuentas podría sumar cierres falsos.
-- El contrato no puede impedir que el emisor del sol congele saldos. En producción el emisor tiene que ser una entidad regulada.
-- No tiene auditoría externa. No usar con fondos reales.
+- El contrato no juzga si una prueba es verdadera. Guarda su huella, pone un techo a lo que se descuenta y deja disputar.
+- Los avisos por WhatsApp o correo están en la hoja de ruta. Hoy cada parte revisa su garantía en la web.
+- Corre en Testnet con PEN de prueba. En mainnet usaría el PEN de Anclap y una auditoría externa antes de mover fondos reales.
 
 ## Equipo
 

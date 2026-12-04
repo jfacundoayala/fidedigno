@@ -73,13 +73,47 @@ function kit(): ReturnType<typeof cargarKit> {
   return kitPromesa;
 }
 
+/** El modal del kit trae su título fijo en inglés. Lo traducimos mientras está abierto. */
+function traducirModal(): void {
+  const cambiar = () => {
+    const recorrido = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = recorrido.nextNode(); n; n = recorrido.nextNode()) {
+      const t = n.nodeValue?.trim();
+      if (t === "Connect Wallet") n.nodeValue = "Conectar billetera";
+      else if (t === "Install") n.nodeValue = "Instalar";
+    }
+  };
+  const vigia = new MutationObserver(cambiar);
+  vigia.observe(document.body, { childList: true, subtree: true, characterData: true });
+  setTimeout(() => vigia.disconnect(), 60_000);
+  cambiar();
+}
+
 export function iniciarBilleteras(contenedor: HTMLElement): void {
-  const cargar = () =>
+  const boton = document.createElement("button");
+  boton.type = "button";
+  const pintar = (a: string | undefined) => {
+    boton.textContent = a ? `${a.slice(0, 4)}…${a.slice(-4)}` : "Conectar billetera";
+    boton.setAttribute("aria-label", a ? `Billetera conectada ${a}` : "Conectar billetera");
+  };
+  pintar(address);
+  listeners.push(pintar);
+  boton.addEventListener("click", () => {
     void kit()
-      .then((k) => k.createButton(contenedor))
+      .then((k) => {
+        if (address) return k.profileModal();
+        traducirModal();
+        return k.authModal().then(() => undefined);
+      })
       .catch(() => {
-        contenedor.textContent = "No se pudieron cargar las billeteras. Recarga la página.";
+        // Cerrar el modal sin elegir billetera no es un error.
       });
+  });
+  contenedor.replaceChildren(boton);
+  const cargar = () =>
+    void kit().catch(() => {
+      contenedor.textContent = "No se pudieron cargar las billeteras. Recarga la página.";
+    });
   // El kit pesa unos 250 kB. Se carga cuando la página ya se pintó, para no frenar la portada.
   const enReposo = () =>
     "requestIdleCallback" in window ? window.requestIdleCallback(cargar, { timeout: 1500 }) : setTimeout(cargar, 200);
