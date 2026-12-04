@@ -25,6 +25,9 @@ export interface VistaBoveda {
   /** Al cerrarse: qué parte volvió al inquilino y cuál se pagó al propietario (puntos base). */
   inquilinoBp: number;
   duenoBp: number;
+  /** Exact amounts each party received, in contract units (0n until it closes). */
+  inquilinoMonto: bigint;
+  duenoMonto: bigint;
   /** La puerta está abierta (la garantía ya se cerró). */
   abierta: boolean;
 }
@@ -40,7 +43,7 @@ function bp(parte: bigint, total: bigint): number {
 export function vistaBoveda(g: GarantiaVista): VistaBoveda {
   const tag = g.estado.tag;
   const monto = g.terminos.monto;
-  const base = { llenadoBp: 0, inquilinoBp: 0, duenoBp: 0, abierta: false };
+  const base = { llenadoBp: 0, inquilinoBp: 0, duenoBp: 0, inquilinoMonto: 0n, duenoMonto: 0n, abierta: false };
   switch (tag) {
     case "Creada":
       return { ...base, fase: "vacia" };
@@ -63,6 +66,8 @@ export function vistaBoveda(g: GarantiaVista): VistaBoveda {
         llenadoBp: 0,
         inquilinoBp,
         duenoBp,
+        inquilinoMonto: g.devuelto_inquilino,
+        duenoMonto: g.pagado_dueno,
         abierta: true,
       };
     }
