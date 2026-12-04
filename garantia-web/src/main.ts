@@ -819,6 +819,40 @@ function linkDe(id: bigint): string {
   return `${location.origin}${location.pathname}#g=${id}`;
 }
 
+/** Aviso grande del plazo que tiene el inquilino para responder un reclamo. */
+function avisoReclamo(g: Garantia, soyInquilino: boolean, ahora: bigint): string {
+  const vence = g.reclamo_en + g.terminos.plazos.respuesta;
+  if (ahora > vence) {
+    return `<div class="alerta"><strong>Venció el plazo para responder el reclamo.</strong><span>Ya se puede cobrar lo reclamado.</span></div>`;
+  }
+  const quien = soyInquilino ? "Tienes" : "El inquilino tiene";
+  return `
+    <div class="alerta">
+      <strong>${quien} un plazo para responder el reclamo de ${soles(g.reclamado)}.</strong>
+      <span class="alerta-reloj" data-hasta="${vence}" data-texto="Tiempo restante"></span>
+      <span>${soyInquilino ? "Si no estás de acuerdo, toca «Disputar el reclamo» y decide el árbitro. " : ""}Si nadie responde a tiempo, lo reclamado se le paga al propietario.</span>
+    </div>`;
+}
+
+/** Link de WhatsApp para avisarle al inquilino que hay un reclamo. */
+function whatsappReclamo(id: bigint, g: Garantia): HTMLAnchorElement {
+  const cuando = new Date(Number(g.reclamo_en + g.terminos.plazos.respuesta) * 1000).toLocaleString("es-PE", {
+    dateStyle: "long",
+    timeStyle: "short",
+  });
+  const texto =
+    `Hola, hice un reclamo de ${soles(g.reclamado)} sobre tu garantía de alquiler N.º ${id} en Fidedigno. ` +
+    `Tienes hasta el ${cuando} para aceptarlo o disputarlo. Si no respondes, se cobra lo reclamado. ` +
+    `Revísalo aquí: ${linkDe(id)}`;
+  const a = document.createElement("a");
+  a.className = "boton secundario";
+  a.href = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.textContent = "Avisar al inquilino por WhatsApp";
+  return a;
+}
+
 function mostrarCompartir(caja: HTMLElement, id: bigint | undefined): void {
   if (id === undefined) {
     caja.innerHTML = "";
@@ -1059,6 +1093,7 @@ function pintarDetalle(id: bigint, g: Garantia, x: Extra): void {
         ${yo ? `<span class="pill gris">${ROL_TEXTO[rol]}</span>` : ""}
       </header>
       ${banner}
+      ${tag === "Reclamada" ? avisoReclamo(g, rol === "inquilino", ahora) : ""}
       <div id="bv-slot"></div>
       <p class="escena-frase">${esc(fraseDe(g, vista.fase))}</p>
       <ol class="linea" aria-label="Avance de la garantía">${linea}</ol>
@@ -1334,6 +1369,11 @@ function montarAcciones(id: bigint, g: Garantia, x: Extra, rol: Rol, ahora: bigi
     p.textContent =
       rol === "observador" ? "Tu cuenta no es parte de esta garantía." : "No tienes firmas pendientes en esta garantía.";
     cont.append(p);
+  }
+
+  // Con un reclamo en curso, el propietario puede avisarle al inquilino por WhatsApp.
+  if (tag === "Reclamada" && rol === "propietario" && !modoDemo() && ahora <= g.reclamo_en + g.terminos.plazos.respuesta) {
+    cont.append(whatsappReclamo(id, g));
   }
 
   const resto = todas.filter((a) => a.accion !== sig.accion);

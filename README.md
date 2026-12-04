@@ -1,10 +1,14 @@
+<p align="center"><img src="garantia-web/public/logo-256.png" alt="Logo de Fidedigno" width="112" /></p>
+
 # Fidedigno — garantía de alquiler en soles sobre Stellar
 
 > En Perú la garantía de alquiler queda en manos del propietario y vuelve si él quiere. Fidedigno la guarda en un contrato de Stellar sin administrador, donde solo se descuenta lo que se prueba y, si nadie reclama a tiempo, el dinero vuelve solo al inquilino.
 
-**El problema.** En Lima el alquiler promedio es de S/ 3,356 (Urbania, abril de 2026) y lo habitual es dejar dos meses de garantía, unos S/ 6,700. Ninguna ley regula ese depósito. El proyecto 4962 se aprobó en comisión el 17/4/2026 y todavía no es ley. Si el propietario no devuelve, al inquilino le quedan una carta notarial y un juicio que cuesta más que lo reclamado. Del otro lado, la morosidad de los inquilinos de Lima llegó al 30.8% en 2025 ([La República](https://larepublica.pe/economia/2026/06/19/morosidad-en-alquileres-llego-a-308-en-lima-durante-2025-3-de-cada-10-inquilinos-incumplieron-pagos-como-proteger-tu-departamento-hnews-980647)) y el propietario tampoco sabe si va a cobrar.
+**El problema.** En Lima el alquiler promedio es de S/ 3,356 (Urbania, abril de 2026) y lo habitual es dejar dos meses de garantía, unos S/ 6,700. Fuera del FUA del DL 1177, que es opcional, ninguna ley regula ese depósito. El proyecto 4962 se aprobó en comisión el 17/4/2026 y todavía no es ley. Si el propietario no devuelve, al inquilino le quedan una carta notarial y un juicio que cuesta más que lo reclamado. Del otro lado, la morosidad de los inquilinos de Lima llegó al 30.8% en 2025 ([La República](https://larepublica.pe/economia/2026/06/19/morosidad-en-alquileres-llego-a-308-en-lima-durante-2025-3-de-cada-10-inquilinos-incumplieron-pagos-como-proteger-tu-departamento-hnews-980647)) y el propietario tampoco sabe si va a cobrar.
 
-**El cliente.** Las administradoras e inmobiliarias de Lima, que pagan una tarifa fija de S/ 150 a S/ 250 por garantía, y con ellas el inquilino y el propietario. El 16.3% de los hogares del Perú alquila (INEI) y entre los hogares venezolanos esa cifra llega al 93.1% (INEI, ENPOVE 2022).
+**Para quién.** Fidedigno tiene dos clientes ideales.
+- **El inquilino**, que deja dos meses de garantía y quiere recuperarlos sin depender de la buena voluntad de nadie. El 16.3% de los hogares del Perú alquila (INEI) y entre los hogares venezolanos esa cifra llega al 93.1% (INEI, ENPOVE 2022).
+- **Las inmobiliarias y administradoras de Lima**, que pagan una tarifa fija de S/ 150 a S/ 250 por garantía. Fidedigno les da confianza y transparencia sobre cada depósito, y un inquilino que cuida más el inmueble porque sabe que cada daño probado se descuenta con reglas claras.
 
 **Por qué lo usaría el propietario.** Hoy la garantía en efectivo se gasta y, si el inquilino se va debiendo, no hay de dónde cobrar. En Fidedigno el dinero existe, está bloqueado y se cobra rápido cuando hay deuda probada, sin juicio.
 
@@ -17,9 +21,10 @@
 | | |
 |---|---|
 | **App en vivo** | **[fidedigno-codember.vercel.app](https://fidedigno-codember.vercel.app)**. Toca **Probar sin billetera**: crea un propietario y un inquilino de prueba y cambias de rol con un clic, sin instalar nada |
+| **Repositorio** | [github.com/jfacundoayala/fidedigno](https://github.com/jfacundoayala/fidedigno) |
 | Contrato | [`CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC`](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) en Stellar Testnet, con **código verificado** en stellar.expert y "Verified Build" en [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) |
-| Demo en la red | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/GARANTIA-TESTNET.md`](docs/evidencia/GARANTIA-TESTNET.md) |
-| Video | Pendiente |
+| **Demo en la red** | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/GARANTIA-TESTNET.md`](docs/evidencia/GARANTIA-TESTNET.md) |
+| **Video demo** | Pendiente |
 | Proyecto completo | Historia, cliente ideal, por qué ahora, por qué nosotros y modelo de negocio en [`docs/PROYECTO.md`](docs/PROYECTO.md) |
 | Investigación | De dónde sale cada regla y proyectos parecidos en [`docs/INVESTIGACION.md`](docs/INVESTIGACION.md) |
 
@@ -143,11 +148,34 @@ scripts/               Docker, despliegue y casos de punta a punta
 docs/                  proyecto, investigación, evidencia en Testnet y trabajo previo
 ```
 
-## Límites
+## A dónde vamos
 
-- El contrato no juzga si una prueba es verdadera. Guarda su huella, pone un techo a lo que se descuenta y deja disputar.
-- Los avisos por WhatsApp o correo están en la hoja de ruta. Hoy cada parte revisa su garantía en la web.
-- Corre en Testnet con PEN de prueba. En mainnet usaría el PEN de Anclap y una auditoría externa antes de mover fondos reales.
+Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de alquiler del Perú quede protegida.
+
+**Etapa 1. Piloto en Lima**
+- Cinco administradoras de Lima Moderna usan Fidedigno en sus contratos nuevos, con precio y flujo validados junto a ellas.
+- Soles reales con el PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato.
+- Devolución automática al vencer el plazo, con un servicio que la ejecuta solo. El contrato ya permite que cualquiera la ejecute y nadie la puede frenar.
+- Avisos automáticos por correo y WhatsApp con el plazo que le queda a cada parte.
+- Árbitros de un centro de arbitraje que firman desde su billetera, con tarifa fija y plazo conocido.
+
+**Etapa 2. Fácil para cualquiera**
+- Billeteras con passkeys. El inquilino entra con su huella o su rostro, sin frases secretas.
+- Pago con USDC. La web lo convierte a PEN en el DEX de Stellar con un path payment y deposita en el mismo paso. El propietario sigue recibiendo soles.
+- Actas de entrada y salida con fotos fechadas desde el celular, así cada prueba llega con su contexto.
+- Panel para administradoras con todas sus garantías, alertas y exportación de actas.
+- Plazo de reclamo pensado para cubrir el último recibo de servicios.
+
+**Etapa 3. Reputación y región**
+- Historial verificado. El inquilino vincula su cuenta con su identidad, con su consentimiento, y su buen historial le abre mejores alquileres y garantías más bajas.
+- Integración con el software de gestión que ya usan las inmobiliarias.
+- Todo el Perú y después la región. El contrato funciona con cualquier activo de Stellar, así que cada país puede usar su moneda local con su ancla.
+
+## Cómo cuida a cada parte
+
+- **Al inquilino.** Si nadie reclama a tiempo, recupera el 100%. Solo se descuenta lo que se prueba, con tope y derecho a disputar.
+- **Al propietario.** El dinero existe y queda bloqueado desde el primer día. Lo que se le debe de verdad lo cobra con prueba, sin juicio.
+- **A la inmobiliaria.** Cada movimiento es público y nadie puede cambiar las reglas. Menos peleas al cierre y más confianza para alquilar.
 
 ## Equipo
 
