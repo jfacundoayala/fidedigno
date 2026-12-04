@@ -244,8 +244,8 @@ Solo hashes, montos y direcciones. Nunca nombres, DNI ni fotos.
 | CI en GitHub Actions | Pruebas, wasm con las mismas herramientas del release, tipos y build de la web en cada push. Actions fijadas por commit, CLI verificado por checksum, `Cargo.lock` y `npm ci` obligatorios |
 | Testnet | Tres casos completos con 21 transacciones, todas exitosas y enlazadas en la evidencia |
 | Código desplegado | **Build verificado (SEP-55).** El workflow oficial de stellar.expert compila el contrato en GitHub Actions, publica el [release v0.4.0](https://github.com/jfacundoayala/fidedigno/releases/tag/v0.4.0_fidedigno-garantia_cli28.1.0) y firma una atestación de origen. El wasm desplegado (`5d8c333f…cd50`) es ese mismo archivo y [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) lo marca como "Verified Build". [stellar.expert](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) también lo muestra como código verificado |
-| Lighthouse en celular | Rendimiento 88 con 4G lento simulado (el primer pintado real llega en unos 0.6 s), accesibilidad 100, buenas prácticas 100 y SEO 100 |
-| Revisiones | Revisión interna del contrato y de la web, más auditorías de Devin y Stellar Raven y Lighthouse. Devin no encontró fallas críticas y sus hallazgos se corrigieron en la versión 0.3.0 o figuran en las limitaciones. No reemplaza una auditoría externa |
+| Lighthouse en celular | Rendimiento 98, accesibilidad 100, buenas prácticas 100 y SEO 100 sobre la web publicada (3/12/2026). En escritorio, rendimiento 99 |
+| Revisiones | Devin revisó contrato, web y workflows y sus hallazgos se corrigieron en la 0.3.0. El 3/12 repasamos la 0.4.0 con la guía de seguridad de la skill `stellar-dev:smart-contracts` y Clippy pedantic (sin hallazgos críticos, altos ni medios, solo avisos de estilo) y la web con la skill `stellar-dev:dapp`, cabeceras de seguridad y validación SEP-1. Stellar Raven evaluó la propuesta frente a proyectos parecidos. No reemplaza una auditoría externa |
 
 ## 8. Despliegue en Testnet
 
@@ -314,7 +314,7 @@ Las decimos de frente.
 | Propuestas | Vencen con el plazo de respuesta (al menos un día) y no se retiran a mano. Una nueva reemplaza a la anterior y la otra parte solo acepta lo que vio |
 | Pagos que no llegan | Si una cuenta no puede recibir al cierre (por ejemplo, sin línea de confianza), su parte queda guardada a su nombre y la cobra cuando quiera con `retirar`. El cierre nunca se traba |
 | Plazos mínimos | Cada despliegue fija un piso en el constructor. En Testnet es de dos minutos para la demo. En mainnet sería de 72 horas, y la web propone 5, 7 y 30 días |
-| Emisor del token | Si congela cuentas o usa clawback, el contrato no puede evitarlo. Por eso importa quién emite el sol tokenizado |
+| Emisor del token | Si congela cuentas o usa clawback, el contrato no puede evitarlo. Si un pago falla por eso, el contrato lo anota como saldo por retirar aunque el dinero ya no esté. Por eso importa quién emite el sol tokenizado, y en producción el contrato debería comprobar su saldo antes de anotarlo |
 | Historial | Es por cuenta y sirve si el inquilino usa siempre la misma. Nada impide abrir otra, y alguien que controla varias cuentas puede sumar cierres falsos pagando solo comisiones. Por eso se lee junto con el monto y la duración de cada garantía, y a futuro contará contrapartes distintas |
 | Relojes | La cuenta regresiva usa la hora del dispositivo, pero manda la del ledger. Los plazos son corridos, no hábiles |
 | Actas | Se comparten por fuera. A futuro, la administradora las custodia |

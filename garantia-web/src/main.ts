@@ -164,7 +164,7 @@ function esc(s: string): string {
 }
 
 function corta(a: string): string {
-  return `${a.slice(0, 5)}…${a.slice(-4)}`;
+  return esc(`${a.slice(0, 5)}…${a.slice(-4)}`);
 }
 
 /**
