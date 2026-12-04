@@ -35,7 +35,7 @@ Hoy los dos pierden. Fidedigno hace que ninguno dependa de la buena voluntad del
 ## 3. El problema con números
 
 - En Lima el alquiler promedio ronda **S/ 3,356** y lo habitual son **dos meses de garantía**, unos **S/ 6,700** por contrato (Urbania, abril de 2026).
-- **Ninguna ley peruana regula cómo se usa ni cómo se devuelve ese depósito.** Si no hay acuerdo, gana quien tiene el dinero.
+- **Fuera del FUA del DL 1177, que es opcional, ninguna ley peruana regula cómo se usa ni cómo se devuelve ese depósito.** Si no hay acuerdo, gana quien tiene el dinero.
 - La morosidad de inquilinos en Lima llegó a **30.8% en 2025**, así que el propietario también necesita respaldo.
 - El **16.3% de los hogares del Perú alquila** (INEI, Censo 2017) y entre los hogares venezolanos **alquila el 93.1%** (INEI, ENPOVE 2022). Son quienes más dependen de la garantía y quienes menos historial pueden mostrar.
 - El proyecto de ley 4962 propone un tope de tres rentas. Se aprobó en comisión el 17/4/2026, pero todavía no es ley y no dice cómo hacerlo cumplir.
@@ -44,8 +44,8 @@ Hoy los dos pierden. Fidedigno hace que ninguno dependa de la buena voluntad del
 
 | | Quién | Qué le duele | Por qué nos elige |
 |---|---|---|---|
-| **Cliente que paga** | Administradoras e inmobiliarias de Lima Moderna con 20 a 300 departamentos | Cada fin de contrato es una discusión que consume horas y reputación | Cierres sin conflicto, actas ordenadas y un sello de garantía protegida |
-| **Inquilino** | Profesionales jóvenes y familias migrantes | No saben si recuperarán su depósito | La devolución es automática y cada cierre construye historial |
+| **Inquilino** (cliente ideal) | Profesionales jóvenes y familias migrantes | No saben si recuperarán su depósito | La devolución es automática y cada cierre construye historial |
+| **Inmobiliaria o administradora** (cliente ideal, paga) | Lima Moderna, con 20 a 300 departamentos | Cada fin de contrato es una discusión que consume horas y reputación | Confianza y transparencia sobre cada depósito, inquilinos que cuidan más el inmueble y cierres sin conflicto |
 | **Propietario** | Particulares con uno o dos inmuebles | Cobrar deudas reales sin juicio | El dinero existe, está bloqueado y se cobra rápido cuando la deuda está probada |
 
 ## 5. Cómo funciona
@@ -80,7 +80,7 @@ Hoy los dos pierden. Fidedigno hace que ninguno dependa de la buena voluntad del
 | Nadie custodia el dinero | Lo guarda el propietario, una inmobiliaria o un banco | Lo guarda un contrato sin administrador |
 | Las reglas se cumplen solas | El inquilino reclama, notifica y litiga | Al vencer el plazo, la devolución se ejecuta sin pedir permiso |
 | Prueba inalterable | Actas y recibos se pierden o se discuten | La huella de cada documento queda con fecha |
-| Costo mínimo | Escribanos, bancos y abogados | Fracciones de centavo por operación |
+| Costo mínimo | Notarios, bancos y abogados | Fracciones de centavo por operación |
 | Reputación que viaja | El buen inquilino empieza de cero | Su historial es público y verificable |
 
 Stellar suma lo que otras redes no tienen juntas. Activos reales como el sol tokenizado con su Stellar Asset Contract, entrada y salida bancaria por anclas con SEP-24, confirmación en segundos y comisiones mínimas. El PEN de Anclap ya lo tienen **41,435 cuentas** (Stellarlight, 3/12/2026).
@@ -221,14 +221,14 @@ stateDiagram-v2
 | Código verificado | El release lo compila el workflow oficial de stellar.expert con atestación SEP-55. [stellar.expert](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) lo marca como código verificado (commit `2d21d9e`) y Stellar Lab muestra "Verified Build" |
 | Auditorías | Devin revisó contrato, web, workflows y documentos sin fallas críticas, y sus hallazgos se corrigieron. Stellar Raven evaluó la propuesta |
 
-### Límites que reconocemos
+### Cómo lo cuidamos
 
-- El contrato no juzga si una prueba es verdadera. Limita cuánto se puede descontar y garantiza el derecho a disputar.
-- Todavía no hay avisos por correo o WhatsApp. Si el inquilino no entra a tiempo, el reclamo queda firme.
-- El árbitro lo elige el propietario y el inquilino lo acepta o no antes de depositar.
-- El emisor del sol tokenizado puede congelar cuentas. Por eso en producción tiene que ser una entidad regulada.
-- El historial se puede inflar con cuentas propias pagando solo comisiones. Se lee junto con monto y duración.
-- Corre en Testnet con PEN de prueba y no tiene auditoría externa.
+- **Pruebas.** Solo se descuenta lo que se prueba, con tope por rubro y derecho a disputar. Las actas con fotos fechadas desde el celular están en la etapa 2.
+- **Plazos.** La web muestra cuánto le queda a cada parte y el propietario avisa por WhatsApp. Los avisos automáticos llegan en la etapa 1.
+- **Árbitro.** Las dos partes lo conocen antes de depositar, y los árbitros de un centro de arbitraje llegan en la etapa 1.
+- **Moneda.** En producción el sol tokenizado lo emite una entidad regulada, el PEN de Anclap.
+- **Historial.** Se lee junto con el monto y la duración, y en la etapa 3 se vincula a una identidad verificada.
+- **Seguridad.** Contrato verificado, 51 pruebas y auditoría externa antes de mover fondos reales.
 
 ---
 
@@ -253,13 +253,27 @@ Usamos asistencia de IA en la investigación, el código y la documentación, y 
 4. **Por qué Stellar** (20 segundos). Soles reales con anclas, comisiones mínimas y código verificado.
 5. **Cierre** (10 segundos). "Tu garantía de alquiler en soles vuelve sola."
 
-## 14. Lo que viene
+## 14. A dónde vamos
 
-1. **Devolución automática al vencer el plazo.** Hoy, cuando vence el plazo sin reclamo, cualquiera puede ejecutar la devolución y nadie la puede frenar. Un servicio que la ejecute solo cierra el último paso sin que nadie toque un botón.
-2. **Avisos automáticos.** Correo o WhatsApp a partir de los eventos del contrato, con el plazo que le queda a cada parte. Hoy el propietario avisa al inquilino con un botón de WhatsApp desde la web.
-3. **Pagar con USDC.** Si el inquilino tiene USDC, la web lo convierte a PEN en el DEX de Stellar con un path payment y deposita en el mismo paso. El contrato sigue guardando soles, así el propietario no carga con el riesgo del dólar. Requiere un mercado USDC/PEN con liquidez.
-4. **Soles reales en mainnet.** El PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato.
-5. **Árbitros con firma.** Convenio con un centro de arbitraje para que sus árbitros firmen desde una billetera.
-6. **Validar con administradoras.** Probar precio y flujo con cinco administradoras de Lima.
+Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de alquiler del Perú quede protegida.
+
+**Etapa 1. Piloto en Lima**
+- Cinco administradoras de Lima Moderna usan Fidedigno en sus contratos nuevos, con precio y flujo validados junto a ellas.
+- Soles reales con el PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato.
+- Devolución automática al vencer el plazo, con un servicio que la ejecuta solo. El contrato ya permite que cualquiera la ejecute y nadie la puede frenar.
+- Avisos automáticos por correo y WhatsApp con el plazo que le queda a cada parte.
+- Árbitros de un centro de arbitraje que firman desde su billetera, con tarifa fija y plazo conocido.
+
+**Etapa 2. Fácil para cualquiera**
+- Billeteras con passkeys. El inquilino entra con su huella o su rostro, sin frases secretas.
+- Pago con USDC. La web lo convierte a PEN en el DEX de Stellar con un path payment y deposita en el mismo paso. El propietario sigue recibiendo soles.
+- Actas de entrada y salida con fotos fechadas desde el celular, así cada prueba llega con su contexto.
+- Panel para administradoras con todas sus garantías, alertas y exportación de actas.
+- Plazo de reclamo pensado para cubrir el último recibo de servicios.
+
+**Etapa 3. Reputación y región**
+- Historial verificado. El inquilino vincula su cuenta con su identidad, con su consentimiento, y su buen historial le abre mejores alquileres y garantías más bajas.
+- Integración con el software de gestión que ya usan las inmobiliarias.
+- Todo el Perú y después la región. El contrato funciona con cualquier activo de Stellar, así que cada país puede usar su moneda local con su ancla.
 
 **Fidedigno convierte la garantía en lo que siempre debió ser, un depósito que vuelve solo cuando se cumplen las reglas.**
