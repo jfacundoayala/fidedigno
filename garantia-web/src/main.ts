@@ -554,6 +554,7 @@ function pintar(id: bigint, g: Garantia, x: Extra): void {
     <article class="card">
       <h3>Garantía N.º ${id} <span class="pill">${ESTADO_PILL[tag]}</span></h3>
       <p><strong>${ESTADOS[tag]}</strong></p>
+      ${tag === "Reclamada" ? avisoReclamo(g, soyInquilino) : ""}
       ${plazo ? `<p class="reloj" id="reloj">${plazo.texto} · …</p>` : ""}
       <dl>
         <dt>Fin del contrato</dt><dd>${fecha(t.fin_contrato)}</dd>
@@ -747,6 +748,7 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
       boton("Aceptar el reclamo", () => escribir("aceptar_reclamo", { id }));
       boton("Disputar el reclamo", () => escribir("disputar", { id }), "secondary");
     }
+    if (r.soyDueno && !vencida) cont.append(whatsappReclamo(id, g));
     if (vencida) boton("Ejecutar el reclamo (el inquilino no respondió)", () => escribir("ejecutar_reclamo_firme", { id }));
   }
   if (tag === "EnDisputa") {
@@ -792,6 +794,39 @@ function acciones(id: bigint, g: Garantia, x: Extra, r: Roles): void {
   if (tag !== "Cerrada" && tag !== "Cancelada") {
     boton("Renovar almacenamiento en la red", () => escribir("extender", { id }), "secondary renovar");
   }
+}
+
+/** Aviso grande del plazo que tiene el inquilino para responder un reclamo. */
+function avisoReclamo(g: Garantia, soyInquilino: boolean): string {
+  const v = vence(g.reclamo_en, g.terminos.plazos.respuesta);
+  const cuando = v.fecha.toLocaleString("es-PE", { dateStyle: "long", timeStyle: "short" });
+  if (v.falta <= 0) {
+    return `<div class="alerta"><strong>Venció el plazo para responder el reclamo.</strong> Ya se puede cobrar lo reclamado.</div>`;
+  }
+  const quien = soyInquilino ? "Tienes" : "El inquilino tiene";
+  return `
+    <div class="alerta">
+      <strong>${quien} ${cuentaRegresiva(v.falta)} para responder el reclamo de ${soles(g.reclamado)}.</strong>
+      <span>Vence el ${esc(cuando)}</span>
+      <span>${soyInquilino ? "Si no estás de acuerdo, toca «Disputar el reclamo» y decide el árbitro. " : ""}Si nadie responde a tiempo, lo reclamado se le paga al propietario.</span>
+    </div>`;
+}
+
+/** Link de WhatsApp para avisarle al inquilino que hay un reclamo. */
+function whatsappReclamo(id: bigint, g: Garantia): HTMLAnchorElement {
+  const v = vence(g.reclamo_en, g.terminos.plazos.respuesta);
+  const cuando = v.fecha.toLocaleString("es-PE", { dateStyle: "long", timeStyle: "short" });
+  const texto =
+    `Hola, hice un reclamo de ${soles(g.reclamado)} sobre tu garantía de alquiler N.º ${id} en Fidedigno. ` +
+    `Tienes hasta el ${cuando} para aceptarlo o disputarlo. Si no respondes, se cobra lo reclamado. ` +
+    `Revísalo aquí: ${linkDe(id)}`;
+  const a = document.createElement("a");
+  a.className = "boton secundario";
+  a.href = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.textContent = "Avisar al inquilino por WhatsApp";
+  return a;
 }
 
 /** Cuándo vence una propuesta de salida o de prórroga (como en el contrato). */

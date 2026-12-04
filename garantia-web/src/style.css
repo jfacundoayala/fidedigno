@@ -1185,3 +1185,26 @@ details.mas {
   padding: 0.5rem 1rem;
   box-shadow: none;
 }
+
+/* Aviso del plazo para responder un reclamo */
+.alerta {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.75rem 0;
+  padding: 1rem 1.1rem;
+  border: 2px solid #d97706;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.alerta strong {
+  font-size: 1.1rem;
+  color: #92400e;
+}
+
+#acciones .boton {
+  justify-content: center;
+  box-shadow: none;
+}
