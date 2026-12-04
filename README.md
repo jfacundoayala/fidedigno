@@ -48,6 +48,17 @@ Cada estado tiene una salida por defecto, así que **nadie puede trabar el diner
 
 Sin la cadena, el depósito dependería de la palabra del propietario o de una cuenta de la inmobiliaria. Con ella, el contrato no tiene administrador, su código no se puede modificar y cada movimiento queda público.
 
+## Diseñado con Stellar Raven
+
+Stellar Raven, el asistente del ecosistema Stellar, fue la base del diseño de Fidedigno. Lo usamos en cada etapa.
+
+| Etapa | Qué aportó Raven |
+|---|---|
+| **Idea de negocio** | Comparó la propuesta con el directorio de proyectos, las postulaciones al SCF y los hackatones de Stellar. Ningún proyecto ofrece garantías de alquiler con reglas locales y en soles, y el SCF ya financió alquiler e inmuebles (Mica recibió US$ 138,700 en el SCF #16). Por eso la presentamos como pagos de alquiler en soles y no como un escrow más |
+| **Integración con la red** | Encontró el PEN de Anclap, respaldado en soles y con 41,435 cuentas, como moneda para mainnet. Guió el uso del Stellar Asset Contract, del `stellar.toml` (SEP-1) y del build verificado (SEP-55) |
+| **Funciones del contrato** | Su revisión de la versión 0.1 dio origen a la 0.2.0, con plazo mínimo fijado en cada despliegue, huella del laudo en el cierre, cobro por `retirar` cuando un pago no llega y un evento en cada paso |
+| **Camino después del hackatón** | Mapeó Instawards y el Integration Track del SCF como próximos pasos |
+
 ## Stellar en el proyecto
 
 | Pieza | Uso |
@@ -57,7 +68,6 @@ Sin la cadena, el depósito dependería de la palabra del propietario o de una c
 | **Cuentas** | Líneas de confianza con Horizon y firma con **Stellar Wallets Kit** (Freighter, xBull, Albedo, LOBSTR y otras) |
 | **SEP-1** | La web publica [`stellar.toml`](https://fidedigno-codember.vercel.app/.well-known/stellar.toml) y la cuenta emisora del PEN de prueba apunta a ese dominio |
 | **Build verificado (SEP-55)** | El release lo compila el workflow oficial de stellar.expert con atestación de GitHub. El hash desplegado es el del [release v0.4.0](https://github.com/jfacundoayala/fidedigno/releases/tag/v0.4.0_fidedigno-garantia_cli28.1.0) |
-| **Stellar Raven** | Con Raven, el asistente del ecosistema Stellar, comparamos la idea con el directorio de proyectos, las postulaciones al SCF y los hackatones. Ningún proyecto del directorio ofrece garantías de alquiler con reglas locales y en soles, y el SCF ya financió alquiler e inmuebles (Mica recibió US$ 138,700 en el SCF #16) |
 | **Mainnet** | El PEN de **Anclap** (`PEN:GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN`), respaldado en soles, con depósito y retiro bancario por SEP-24. Ya lo tienen 41,435 cuentas |
 
 ## Arquitectura
