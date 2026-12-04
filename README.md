@@ -6,6 +6,8 @@
 
 **Tu garantía de alquiler en soles vuelve sola**
 
+Pagos de alquiler en soles sobre Stellar, con reglas justas para el inquilino y el propietario
+
 [![CI](https://github.com/jfacundoayala/fidedigno/actions/workflows/ci.yml/badge.svg)](https://github.com/jfacundoayala/fidedigno/actions/workflows/ci.yml)
 ![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet-0b6b4c)
 ![Soroban](https://img.shields.io/badge/Soroban-SDK%2028-1f2937)
@@ -22,7 +24,7 @@
 
 ---
 
-Fidedigno guarda la garantía del alquiler en un contrato de Stellar con reglas fijas. **Nadie puede mover esos soles fuera de las reglas**, ni el propietario, ni el inquilino, ni nosotros. El contrato no tiene administrador y su código no se puede modificar. Lo único que queda fuera de su alcance es el emisor del sol tokenizado, por eso en producción tiene que ser una entidad regulada.
+Fidedigno es un servicio de pagos de alquiler en soles. Guarda la garantía en un contrato de Stellar con reglas fijas. **Nadie puede mover esos soles fuera de las reglas**, ni el propietario, ni el inquilino, ni nosotros. El contrato no tiene administrador y su código no se puede modificar. Lo único que queda fuera de su alcance es el emisor del sol tokenizado, por eso en producción tiene que ser una entidad regulada.
 
 - **Si el propietario no reclama a tiempo, el depósito vuelve solo al inquilino.** Cualquier persona puede ejecutar la devolución.
 - **Si reclama, únicamente descuenta renta impaga, servicios, daños o limpieza**, y cada rubro lleva el hash de un archivo de prueba (el contrato guarda la huella, no revisa el contenido). Lo que no reclama regresa en el acto.
@@ -75,6 +77,12 @@ Fidedigno guarda la garantía del alquiler en un contrato de Stellar con reglas 
 
 - El **16.3% de los hogares del Perú alquila**, alrededor de 1.35 millones (INEI, Censo 2017).
 - Entre los **hogares venezolanos en el país, el 93.1% alquila** ([INEI, II ENPOVE 2022](https://www.inei.gob.pe/media/MenuRecursivo/boletines/ii-enpove-cies-23-marzo-2023.pdf)). Son quienes más dependen de una garantía y quienes menos historial pueden mostrar.
+
+### Por qué ahora
+
+- **El sol ya existe en Stellar.** El PEN de Anclap lo tienen **41,435 cuentas** (Stellar Scout, datos al 3/12/2026), así que el paso a mainnet no depende de crear una moneda nueva.
+- **La garantía está en debate.** El dictamen del proyecto 4962 propone un tope y reglas de devolución, y una herramienta que ya las cumple llega antes que la ley.
+- **La morosidad sube.** Con 3 de cada 10 inquilinos atrasados, el propietario necesita saber que la garantía existe y que puede cobrar con pruebas.
 
 ## 2. Para quién es
 
@@ -159,9 +167,9 @@ No las inventamos. Cada una tiene un antecedente y el detalle está en [docs/INV
 | Trustless Work (infraestructura de escrow en Stellar) | USDC | Las define cada integrador | Lo define cada integrador | Rol de resolutor |
 | Blendlord, Pledge, SafeTrust, BeTrustless, Micopay-rentas, Keyhold (proyectos de hackatones) | Dólares (USDC) | Escrow genérico. Blendlord y Pledge invierten el depósito en Blend | No documentado | No documentado |
 
-"No documentado" significa que no lo encontramos en su documentación pública al 3/12/2026.
+"No documentado" significa que no lo encontramos en su documentación pública al 3/12/2026. Según Stellar Raven (consulta del 4/12/2026), **ningún proyecto del directorio de Stellar ofrece garantías de alquiler con reglas locales y en soles**. Lo que existe es escrow genérico.
 
-Quienes **reemplazan la garantía** (Finaer y Hoggax en Argentina, SURA y AVLA en Colombia y Chile, Obligo en EE. UU. y Mica en México) protegen al propietario a cambio de una póliza o una cuota. Mica incluso recibió fondos del SCF de Stellar y cobra entre 20% y 50% de una renta al año por cubrir rentas caídas y desalojos por arbitraje, siempre del lado del propietario. La defensa del consumidor estadounidense critica a Obligo y a productos parecidos porque esquivan protecciones del inquilino. **Fidedigno custodia el depósito con reglas para las dos partes.**
+Quienes **reemplazan la garantía** (Finaer y Hoggax en Argentina, SURA y AVLA en Colombia y Chile, Obligo en EE. UU. y Mica en México) protegen al propietario a cambio de una póliza o una cuota. Mica incluso recibió **US$ 138,700 del SCF #16** de Stellar, señal de que el fondo ya apuesta por el alquiler, y cobra entre 20% y 50% de una renta al año por cubrir rentas caídas y desalojos por arbitraje, siempre del lado del propietario. La defensa del consumidor estadounidense critica a Obligo y a productos parecidos porque esquivan protecciones del inquilino. **Fidedigno custodia el depósito con reglas para las dos partes.**
 
 ## 5. Stellar en cada capa
 
@@ -172,7 +180,7 @@ Quienes **reemplazan la garantía** (Finaer y Hoggax en Argentina, SURA y AVLA e
 | **Pagos** | Depósito, devoluciones y pagos al propietario son transferencias del SAC que se ven en la evidencia |
 | **Cuentas** | Líneas de confianza con `changeTrust` en Horizon y firmas con **Stellar Wallets Kit** (Freighter, xBull, Albedo, LOBSTR, Hana y otras). Cada persona paga sus comisiones |
 | **Identidad (SEP-1)** | La web publica [`stellar.toml`](https://fidedigno-codember.vercel.app/.well-known/stellar.toml) con la organización y el PEN de prueba, y la cuenta emisora apunta a ese dominio. Así los exploradores y las billeteras muestran quién emite el token |
-| **Mainnet** | El PEN de **Anclap** (`PEN:GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN`), cuyo `stellar.toml` lo declara respaldado en soles, con `status="live"` y SEP-24 (consultado el 3/12/2026) |
+| **Mainnet** | El PEN de **Anclap** (`PEN:GA4TDPNUCZPTOHB3TKUYMDCRVATXKEADH7ZEYEBWJKQKE2UBFCYNBPEN`), cuyo `stellar.toml` lo declara respaldado en soles, con `status="live"` y SEP-24 (consultado el 3/12/2026). Ya lo tienen 41,435 cuentas |
 
 ## 6. Arquitectura
 
