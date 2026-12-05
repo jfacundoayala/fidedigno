@@ -27,6 +27,9 @@ Fidedigno ya funciona en Testnet. Estas son las metas para que cada garantía de
 - Tope por rubro, así ningún concepto se lleva más de lo que corresponde.
 - Panel para administradoras con todas sus garantías, alertas y exportación de actas.
 - Plazo de reclamo pensado para cubrir el último recibo de servicios.
+- Sin comisiones para el inquilino. Fidedigno paga las comisiones de red y las reservas de su cuenta con las transacciones patrocinadas de Stellar, así nadie necesita comprar XLM para dejar su garantía.
+- Ingreso con la billetera por SEP-10 en el panel de las administradoras, sin usuario ni contraseña.
+- Seguimiento en vivo de cada garantía a partir de los eventos del contrato, que alimentan el panel, los avisos y la devolución automática.
 
 ## Largo plazo. Reputación y región
 
