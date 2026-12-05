@@ -68,7 +68,7 @@ Ninguna de estas reglas la inventamos. Vienen de normas que ya funcionan en Vict
 ## Por qué ahora
 
 - **El Perú está discutiendo el tema.** El dictamen del proyecto de ley 4962 se aprobó en la Comisión de Justicia el 17/4/2026. Propone límites a la garantía, pero todavía no es ley y no dice cómo hacerlos cumplir.
-- **El mundo ya se movió.** Victoria exige desde el 13/10/2026 que todo reclamo sobre la garantía venga con pruebas que no contradigan el acta de entrada. Es exactamente lo que nuestro contrato impone.
+- **El mundo ya se movió.** Victoria exige desde el 13/10/2026 que todo reclamo sobre la garantía venga con pruebas que no contradigan el acta de entrada. Fidedigno sigue la misma idea, cada reclamo llega con la huella de su prueba.
 - **El sol digital ya existe.** En Stellar opera el PEN de Anclap, respaldado en soles y con depósito y retiro bancario. Ya lo tienen 41,435 cuentas (Stellarlight, 3/12/2026), así que se puede custodiar en moneda local sin exponer a nadie a la volatilidad.
 - **La morosidad sube.** Con tres de cada diez inquilinos atrasados, los propietarios buscan protección y hoy solo encuentran servicios de reporte.
 
@@ -156,7 +156,7 @@ stateDiagram-v2
     Activa --> EnSalida : salida con dos firmas antes del fin
     EnSalida --> Cerrada : conformidad o ventana vencida
     EnSalida --> Reclamada : reclamo con prueba
-    Reclamada --> Cerrada : aceptado, firme o acuerdo
+    Reclamada --> Cerrada : aceptado o firme
     Reclamada --> EnDisputa : disputa o propuesta de acuerdo
     EnDisputa --> Cerrada : laudo, acuerdo o plazo vencido
 ```
@@ -186,14 +186,14 @@ Cada estado tiene una salida por defecto. Nadie puede trabar el dinero quedándo
 | Integración continua | Pruebas del contrato y build de la web en cada cambio |
 | Testnet | Tres casos completos (laudo, devolución automática y acuerdo) con cada transacción enlazada |
 | Build verificado | Stellar Lab confirma que el wasm desplegado coincide con la compilación atestada por GitHub Actions (SEP-55) |
-| Auditorías con herramientas | Devin revisó contrato, web, workflows y documentos sin encontrar fallas críticas. Sus hallazgos se corrigieron en la versión 0.3.0. Stellar Raven evaluó la propuesta y su integración con Stellar |
-| Web en celular (Lighthouse) | Rendimiento 98, accesibilidad 100, buenas prácticas 100 y SEO 100 sobre la web publicada (3/12/2026) |
+| Auditorías con herramientas | Devin, Stellar Raven, una revisión de código en dos ejes y un interrogatorio de 95 preguntas. Ninguna encontró una forma de robar ni de trabar el dinero. Detalle en [Auditorías](AUDITORIAS.md) |
+| Web publicada | Google PageSpeed con 100 en buenas prácticas y SEO y 98 en accesibilidad. Cloudflare URL Scanner sin riesgos (4/12/2026) |
 
 Los identificadores, las transacciones y la verificación del código están en el [README](../README.md) y en la [evidencia en Testnet](evidencia/GARANTIA-TESTNET.md).
 
 ### Cómo cuida a cada parte
 
-Solo se descuenta lo que se prueba, con un tope por rubro y derecho a disputar. El propietario tiene el dinero bloqueado desde el primer día y la inmobiliaria ve cada movimiento en público.
+Solo se descuenta lo que se prueba, rubro por rubro y nunca más que la garantía, con derecho a disputar. El propietario tiene el dinero bloqueado desde el primer día y la inmobiliaria ve cada movimiento en público.
 
 ---
 
@@ -203,15 +203,17 @@ Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de a
 
 **Etapa 1. Piloto en Lima**
 - Cinco administradoras de Lima Moderna usan Fidedigno en sus contratos nuevos, con precio y flujo validados junto a ellas.
-- Soles reales con el PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato.
+- Soles reales con el PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato, con pausa de emergencia y un plan ante cualquier congelamiento de fondos por parte del emisor.
 - Devolución automática al vencer el plazo, con un servicio que la ejecuta solo. El contrato ya permite que cualquiera la ejecute y nadie la puede frenar.
 - Avisos automáticos por correo y WhatsApp con el plazo que le queda a cada parte.
-- Árbitros de un centro de arbitraje que firman desde su billetera, con tarifa fija y plazo conocido.
+- Árbitros de un centro de arbitraje que firman desde su billetera, con tarifa fija y plazo conocido, elegidos de una lista que las dos partes ven antes de firmar.
+- Plazos mínimos de 72 horas fijados en el contrato de mainnet.
 
 **Etapa 2. Fácil para cualquiera**
 - Billeteras con passkeys. El inquilino entra con su huella o su rostro, sin frases secretas.
 - Pago con USDC. La web lo convierte a PEN en el DEX de Stellar con un path payment y deposita en el mismo paso. El propietario sigue recibiendo soles.
 - Actas de entrada y salida con fotos fechadas desde el celular, así cada prueba llega con su contexto.
+- Tope por rubro, así ningún concepto se lleva más de lo que corresponde.
 - Panel para administradoras con todas sus garantías, alertas y exportación de actas.
 - Plazo de reclamo pensado para cubrir el último recibo de servicios.
 

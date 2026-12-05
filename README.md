@@ -135,8 +135,8 @@ La web usa el despliegue público de Testnet. La forma más rápida es **Probar 
 
 - **51 pruebas** de los contratos (50 de la garantía y 1 de la canilla) y **43 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
 - **Código verificado** en stellar.expert y Stellar Lab.
-- **Lighthouse en celular** con 98 de rendimiento y 100 en accesibilidad, buenas prácticas y SEO.
-- **Revisiones** del contrato con la guía de seguridad de Stellar y Clippy, de la web con la guía de dApps de Stellar, y una auditoría de Devin cuyos hallazgos se corrigieron. Ninguna reemplaza una auditoría externa.
+- **Web publicada** con 100 en buenas prácticas y SEO y 98 en accesibilidad en Google PageSpeed, y sin riesgos en Cloudflare URL Scanner.
+- **Auditorías** con Devin, Stellar Raven, la guía de seguridad de Stellar, una revisión de código en dos ejes y un interrogatorio de 95 preguntas. Ninguna encontró una forma de robar ni de trabar el dinero. El detalle está en [Auditorías](docs/AUDITORIAS.md) y la auditoría externa llega antes de mainnet.
 
 ## Estructura
 
@@ -157,12 +157,14 @@ Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de a
 - Soles reales con el PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato, con pausa de emergencia y un plan ante cualquier congelamiento de fondos por parte del emisor.
 - Devolución automática al vencer el plazo, con un servicio que la ejecuta solo. El contrato ya permite que cualquiera la ejecute y nadie la puede frenar.
 - Avisos automáticos por correo y WhatsApp con el plazo que le queda a cada parte.
-- Árbitros de un centro de arbitraje que firman desde su billetera, con tarifa fija y plazo conocido.
+- Árbitros de un centro de arbitraje que firman desde su billetera, con tarifa fija y plazo conocido, elegidos de una lista que las dos partes ven antes de firmar.
+- Plazos mínimos de 72 horas fijados en el contrato de mainnet.
 
 **Etapa 2. Fácil para cualquiera**
 - Billeteras con passkeys. El inquilino entra con su huella o su rostro, sin frases secretas.
 - Pago con USDC. La web lo convierte a PEN en el DEX de Stellar con un path payment y deposita en el mismo paso. El propietario sigue recibiendo soles.
 - Actas de entrada y salida con fotos fechadas desde el celular, así cada prueba llega con su contexto.
+- Tope por rubro, así ningún concepto se lleva más de lo que corresponde.
 - Panel para administradoras con todas sus garantías, alertas y exportación de actas.
 - Plazo de reclamo pensado para cubrir el último recibo de servicios.
 

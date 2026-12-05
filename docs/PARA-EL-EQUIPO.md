@@ -223,7 +223,7 @@ stateDiagram-v2
 
 ### Cómo lo cuidamos
 
-- **Pruebas.** Solo se descuenta lo que se prueba, con tope por rubro y derecho a disputar. Las actas con fotos fechadas desde el celular están en la etapa 2.
+- **Pruebas.** Solo se descuenta lo que se prueba, rubro por rubro y nunca más que la garantía, con derecho a disputar. Las actas con fotos fechadas desde el celular están en la etapa 2.
 - **Plazos.** La web muestra cuánto le queda a cada parte y el propietario avisa por WhatsApp. Los avisos automáticos llegan en la etapa 1.
 - **Árbitro.** Las dos partes lo conocen antes de depositar, y los árbitros de un centro de arbitraje llegan en la etapa 1.
 - **Moneda.** En producción el sol tokenizado lo emite una entidad regulada, el PEN de Anclap.
