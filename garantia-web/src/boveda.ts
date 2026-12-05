@@ -137,10 +137,9 @@ export function crearBoveda(): Boveda {
     for (const p of ["inquilino", "propietario"] as const) mios.set(recibe(p), -1);
   }
 
-  function contar(destino: HTMLElement, total: bigint, bp: number, prefijo: string): void {
+  function contar(destino: HTMLElement, final: bigint, prefijo: string): void {
     const mio = ++semilla;
     mios.set(destino, mio);
-    const final = (total * BigInt(bp)) / 10_000n;
     if (reducido() || final <= 0n) {
       destino.textContent = final > 0n ? `${prefijo}${soles(final)}` : "";
       return;
@@ -203,10 +202,10 @@ export function crearBoveda(): Boveda {
     }
 
     // Se cerró: gira la rueda, se abre y el dinero sale hacia quien le toca.
-    const resultado = (bp: number, p: Parte, prefijo: string) => {
+    const resultado = (monto: bigint, p: Parte, prefijo: string) => {
       const dest = recibe(p);
-      parte(p).classList.toggle("recibio", bp > 0);
-      if (bp > 0) contar(dest, v.total, bp, prefijo);
+      parte(p).classList.toggle("recibio", monto > 0n);
+      if (monto > 0n) contar(dest, monto, prefijo);
       else dest.textContent = "";
     };
     if (v.abierta && v.fase !== "cancelada") {
@@ -217,16 +216,16 @@ export function crearBoveda(): Boveda {
           volar(cuerpo, parte("inquilino"), Math.max(0, Math.round((v.inquilinoBp / 10_000) * 9)), 0);
           volar(cuerpo, parte("propietario"), Math.max(0, Math.round((v.duenoBp / 10_000) * 9)), 120);
           window.setTimeout(() => {
-            resultado(v.inquilinoBp, "inquilino", "+ ");
-            resultado(v.duenoBp, "propietario", "+ ");
+            resultado(v.inquilinoMonto, "inquilino", "+ ");
+            resultado(v.duenoMonto, "propietario", "+ ");
           }, 700);
         }, 900);
       } else {
         cancelarConteos();
         for (const p of ["inquilino", "propietario"] as const) {
-          const b = p === "inquilino" ? v.inquilinoBp : v.duenoBp;
-          parte(p).classList.toggle("recibio", b > 0);
-          recibe(p).textContent = b > 0 ? `+ ${soles((v.total * BigInt(b)) / 10_000n)}` : "";
+          const m = p === "inquilino" ? v.inquilinoMonto : v.duenoMonto;
+          parte(p).classList.toggle("recibio", m > 0n);
+          recibe(p).textContent = m > 0n ? `+ ${soles(m)}` : "";
         }
       }
     } else {
@@ -270,6 +269,8 @@ export function crearBoveda(): Boveda {
       llenadoBp,
       inquilinoBp,
       duenoBp: 0,
+      inquilinoMonto: inquilinoBp > 0 ? 6712n * UNIDAD : 0n,
+      duenoMonto: 0n,
       abierta,
       monto: "S/ 6,712.00",
       total: 6712n * UNIDAD,
@@ -312,7 +313,7 @@ export function crearBoveda(): Boveda {
   }
 
   // Estado inicial coherente.
-  aplicar({ fase: "vacia", llenadoBp: 0, inquilinoBp: 0, duenoBp: 0, abierta: false, monto: montoActual || "S/ 0.00", total: 0n });
+  aplicar({ fase: "vacia", llenadoBp: 0, inquilinoBp: 0, duenoBp: 0, inquilinoMonto: 0n, duenoMonto: 0n, abierta: false, monto: montoActual || "S/ 0.00", total: 0n });
 
   return { el, poner, anillo, inclinar, historia };
 }

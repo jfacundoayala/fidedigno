@@ -1452,7 +1452,11 @@ function camposReclamo(): { elemento: HTMLElement; leer: () => Promise<{ concept
       for (const fila of lista.querySelectorAll<HTMLElement>(".rubro")) {
         const sel = $<HTMLSelectElement>("select", fila).value as ConceptoTag;
         const monto = aUnidades($<HTMLInputElement>("input[inputmode]", fila).value);
-        const files = $<HTMLInputElement>("input[type=file]", fila).files ?? [];
+        let files: File[] = [...($<HTMLInputElement>("input[type=file]", fila).files ?? [])];
+        // Demo mode: let the jury try a claim without having a file at hand.
+        if (files.length === 0 && modoDemo()) {
+          files = [new File([`Prueba de ejemplo (modo demo): ${sel}, ${soles(monto)}`], "prueba-demo.txt")];
+        }
         rubros.push({
           concepto: { tag: sel, values: undefined },
           monto,
@@ -1506,7 +1510,7 @@ function sincronizarHistoria(): void {
   if (heroEl.hidden || document.hidden) return;
   if (reducido()) {
     heroBv.poner(
-      { fase: "guardada", llenadoBp: 10_000, inquilinoBp: 0, duenoBp: 0, abierta: false, monto: "S/ 6,712.00", total: 6712n * 10_000_000n },
+      { fase: "guardada", llenadoBp: 10_000, inquilinoBp: 0, duenoBp: 0, inquilinoMonto: 0n, duenoMonto: 0n, abierta: false, monto: "S/ 6,712.00", total: 6712n * 10_000_000n },
       false,
     );
     heroEl.dataset.paso = "2";

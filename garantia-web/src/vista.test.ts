@@ -61,6 +61,12 @@ test("un reclamo parcial reparte entre las dos partes y suma 100%", () => {
   assert.equal(v.duenoBp + v.inquilinoBp, 10_000);
 });
 
+test("un reclamo que no da puntos base exactos conserva los montos exactos de cada parte", () => {
+  const v = vistaBoveda(g("Cerrada", { saldo: 0n, pagado_dueno: 500n * U, devuelto_inquilino: 6212n * U }));
+  assert.equal(v.duenoMonto, 500n * U);
+  assert.equal(v.inquilinoMonto, 6212n * U);
+});
+
 test("si todo va al propietario, la fase es dividida con 100% al propietario", () => {
   const v = vistaBoveda(g("Cerrada", { saldo: 0n, pagado_dueno: 6712n * U }));
   assert.equal(v.fase, "dividida");
