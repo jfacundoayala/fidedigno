@@ -192,7 +192,7 @@ Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de a
 
 - **Claude** (Anthropic) en la investigación, el contrato, las pruebas, la web y la documentación.
 - **Devin** (Cognition) en la auditoría del contrato, la web y los workflows.
-- **Stellar Raven** para comparar la propuesta con el ecosistema Stellar.
+- **Stellar Raven** para auditar nuestra integracion con Stellar, plan de negocios y uso correcto de la red.
 
 El equipo definió la idea, el alcance y las reglas, y revisó el código y cada fuente. El repositorio empezó el 26/11 con otra propuesta del mismo evento, detallada en [`docs/origen.md`](docs/origen.md).
 
