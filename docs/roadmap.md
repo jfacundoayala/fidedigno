@@ -21,7 +21,8 @@ Fidedigno ya funciona en Testnet. Estas son las metas para que cada garantía de
 ## Mediano plazo. Fácil para cualquiera
 
 - Billeteras con passkeys. El inquilino entra con su huella o su rostro, sin frases secretas.
-- Pago con USDC. La web lo convierte a PEN en el DEX de Stellar con un path payment y deposita en el mismo paso.
+- Pago con USDC o XLM. El inquilino deposita con el activo que ya tiene y la web lo convierte a PEN en el DEX de Stellar con un path payment, en el mismo paso. El propietario sigue recibiendo soles.
+- Garantías en USDC para los contratos pactados en dólares. El contrato ya acepta cualquier activo de Stellar fijado al desplegar, así que es un despliegue nuevo y no un cambio de código.
 - Actas de entrada y salida con fotos fechadas desde el celular.
 - Tope por rubro, así ningún concepto se lleva más de lo que corresponde.
 - Panel para administradoras con todas sus garantías, alertas y exportación de actas.

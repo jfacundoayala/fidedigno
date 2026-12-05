@@ -87,7 +87,7 @@ El mercado da espacio de sobra. En el Perú alquilan unos **1.35 millones de hog
 |---|---|
 | **Fondos reales** | Auditoría externa del contrato y pausa de emergencia antes de mainnet |
 | **Moneda** | PEN de Anclap con depósito y retiro bancario por SEP-24. El contrato acepta cualquier activo de Stellar, así que se suma otra ancla sin reescribirlo |
-| **Facilidad de uso** | Billeteras con passkeys, pago con USDC convertido a soles en el mismo paso y avisos por WhatsApp |
+| **Facilidad de uso** | Billeteras con passkeys, pago con USDC o XLM convertido a soles en el mismo paso y avisos por WhatsApp |
 | **Validez legal** | La garantía en Fidedigno se pacta en el contrato de alquiler con su cláusula arbitral |
 | **Árbitros** | Lista de un centro de arbitraje que las dos partes ven antes de firmar |
 
