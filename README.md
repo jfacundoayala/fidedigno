@@ -23,14 +23,14 @@
 | **App en vivo** | **[fidedigno-codember.vercel.app](https://fidedigno-codember.vercel.app)**. Toca **Probar sin billetera**: crea un propietario y un inquilino de prueba y cambias de rol con un clic, sin instalar nada |
 | **Repositorio** | [github.com/jfacundoayala/fidedigno](https://github.com/jfacundoayala/fidedigno) |
 | Contrato | [`CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC`](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) en Stellar Testnet, con **código verificado** en stellar.expert y "Verified Build" en [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) |
-| **Demo en la red** | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/GARANTIA-TESTNET.md`](docs/evidencia/GARANTIA-TESTNET.md) |
+| **Demo en la red** | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/testnet.md`](docs/evidencia/testnet.md) |
 | **Video demo** | Pendiente |
-| **Demo para el jurado** | Qué probar en dos minutos y los tres casos reales en [`docs/DEMO-JURADO.md`](docs/DEMO-JURADO.md) |
-| **Modelo de negocio** | Quién paga, precios, proyección a 3 años y cómo llegamos al mercado en [`docs/MODELO-DE-NEGOCIO.md`](docs/MODELO-DE-NEGOCIO.md) |
-| Hoja de ruta | Metas a corto, mediano y largo plazo en [`docs/HOJA-DE-RUTA.md`](docs/HOJA-DE-RUTA.md) |
-| Proyecto completo | Historia, cliente ideal, por qué ahora, por qué nosotros y parte técnica en [`docs/PROYECTO.md`](docs/PROYECTO.md) |
-| Auditorías | Devin, Stellar Raven, revisión de código, Google y Cloudflare en [`docs/AUDITORIAS.md`](docs/AUDITORIAS.md) |
-| Investigación | De dónde sale cada regla y proyectos parecidos en [`docs/INVESTIGACION.md`](docs/INVESTIGACION.md) |
+| **Demo** | Qué probar en dos minutos y los tres casos reales en [`docs/demo.md`](docs/demo.md) |
+| **Business model** | Quién paga, precios, proyección a 3 años y cómo llegamos al mercado en [`docs/business.md`](docs/business.md) |
+| Roadmap | Metas a corto, mediano y largo plazo en [`docs/roadmap.md`](docs/roadmap.md) |
+| Pitch | Historia, cliente ideal, por qué ahora, por qué nosotros y parte técnica en [`docs/pitch.md`](docs/pitch.md) |
+| Auditorías | Devin, Stellar Raven, revisión de código, Google y Cloudflare en [`docs/auditorias.md`](docs/auditorias.md) |
+| Research | De dónde sale cada regla y proyectos parecidos en [`docs/research.md`](docs/research.md) |
 
 ## Qué hace
 
@@ -140,7 +140,7 @@ La web usa el despliegue público de Testnet. La forma más rápida es **Probar 
 - **51 pruebas** de los contratos (50 de la garantía y 1 de la canilla) y **43 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
 - **Código verificado** en stellar.expert y Stellar Lab.
 - **Web publicada** con 100 en buenas prácticas y SEO y 98 en accesibilidad en Google PageSpeed, y sin riesgos en Cloudflare URL Scanner.
-- **Auditorías** con Devin, Stellar Raven, la guía de seguridad de Stellar, una revisión de código en dos ejes y un interrogatorio de 95 preguntas. Ninguna encontró una forma de robar ni de trabar el dinero. El detalle está en [Auditorías](docs/AUDITORIAS.md) y la auditoría externa llega antes de mainnet.
+- **Auditorías** con Devin, Stellar Raven, la guía de seguridad de Stellar, una revisión de código en dos ejes y un interrogatorio de 95 preguntas. Ninguna encontró una forma de robar ni de trabar el dinero. El detalle está en [Auditorías](docs/auditorias.md) y la auditoría externa llega antes de mainnet.
 
 ## Estructura
 
@@ -149,12 +149,12 @@ contracts/garantia     contrato Soroban y sus 50 pruebas
 contracts/pen-prueba   canilla de PEN de prueba, solo Testnet
 garantia-web/          app web (Vite, TypeScript, stellar-sdk y Stellar Wallets Kit)
 scripts/               Docker, despliegue y casos de punta a punta
-docs/                  proyecto, modelo de negocio, hoja de ruta, demo, auditorías, investigación y evidencia
+docs/                  pitch, business model, roadmap, demo, auditorías, research y evidencia
 ```
 
 ## A dónde vamos
 
-Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de alquiler del Perú quede protegida. Las metas medibles de cada plazo están en la [hoja de ruta](docs/HOJA-DE-RUTA.md).
+Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de alquiler del Perú quede protegida. Las metas medibles de cada plazo están en el [roadmap](docs/roadmap.md).
 
 **Etapa 1. Piloto en Lima**
 - Cinco administradoras de Lima Moderna usan Fidedigno en sus contratos nuevos, con precio y flujo validados junto a ellas.
@@ -194,6 +194,6 @@ Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de a
 - **Devin** (Cognition) en la auditoría del contrato, la web y los workflows.
 - **Stellar Raven** para comparar la propuesta con el ecosistema Stellar.
 
-El equipo definió la idea, el alcance y las reglas, y revisó el código y cada fuente. El repositorio empezó el 26/11 con otra propuesta del mismo evento, detallada en [`docs/TRABAJO-PREVIO.md`](docs/TRABAJO-PREVIO.md).
+El equipo definió la idea, el alcance y las reglas, y revisó el código y cada fuente. El repositorio empezó el 26/11 con otra propuesta del mismo evento, detallada en [`docs/origen.md`](docs/origen.md).
 
 Licencia [MIT](LICENSE).

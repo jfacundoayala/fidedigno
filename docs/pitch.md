@@ -186,10 +186,10 @@ Cada estado tiene una salida por defecto. Nadie puede trabar el dinero quedándo
 | Integración continua | Pruebas del contrato y build de la web en cada cambio |
 | Testnet | Tres casos completos (laudo, devolución automática y acuerdo) con cada transacción enlazada |
 | Build verificado | Stellar Lab confirma que el wasm desplegado coincide con la compilación atestada por GitHub Actions (SEP-55) |
-| Auditorías con herramientas | Devin, Stellar Raven, una revisión de código en dos ejes y un interrogatorio de 95 preguntas. Ninguna encontró una forma de robar ni de trabar el dinero. Detalle en [Auditorías](AUDITORIAS.md) |
+| Auditorías con herramientas | Devin, Stellar Raven, una revisión de código en dos ejes y un interrogatorio de 95 preguntas. Ninguna encontró una forma de robar ni de trabar el dinero. Detalle en [Auditorías](auditorias.md) |
 | Web publicada | Google PageSpeed con 100 en buenas prácticas y SEO y 98 en accesibilidad. Cloudflare URL Scanner sin riesgos (4/12/2026) |
 
-Los identificadores, las transacciones y la verificación del código están en el [README](../README.md) y en la [evidencia en Testnet](evidencia/GARANTIA-TESTNET.md).
+Los identificadores, las transacciones y la verificación del código están en el [README](../README.md) y en la [evidencia en Testnet](evidencia/testnet.md).
 
 ### Cómo cuida a cada parte
 

@@ -1,4 +1,4 @@
-# Modelo de negocio de Fidedigno
+# Business model
 
 ## 1. Qué vendemos
 

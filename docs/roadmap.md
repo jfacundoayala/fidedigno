@@ -1,4 +1,4 @@
-# Hoja de ruta
+# Roadmap
 
 Fidedigno ya funciona en Testnet. Estas son las metas para que cada garantía de alquiler del Perú quede protegida.
 
@@ -33,4 +33,4 @@ Fidedigno ya funciona en Testnet. Estas son las metas para que cada garantía de
 - Integración con el software de gestión que ya usan las inmobiliarias.
 - Todo el Perú y después la región. El contrato funciona con cualquier activo de Stellar, así que cada país usa su moneda local con su ancla.
 
-El detalle de precios y proyección está en el [modelo de negocio](MODELO-DE-NEGOCIO.md).
+El detalle de precios y proyección está en el [business model](business.md).

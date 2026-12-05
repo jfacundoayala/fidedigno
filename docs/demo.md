@@ -1,4 +1,4 @@
-# Demo para el jurado
+# Demo
 
 Todo se prueba en la web publicada, sin instalar nada.
 
@@ -21,7 +21,7 @@ En **Mis garantías** escribe el número y toca **Abrir**.
 | **2** | Nadie reclamó. Al vencer el plazo un tercero devolvió el 100% al inquilino | Que nadie pudo frenar la devolución |
 | **3** | Las dos partes firmaron un acuerdo | El reparto firmado por los dos sobre los mismos valores |
 
-Cada transacción está enlazada en la [evidencia en Testnet](evidencia/GARANTIA-TESTNET.md).
+Cada transacción está enlazada en la [evidencia en Testnet](evidencia/testnet.md).
 
 ## Para comprobar en la red
 

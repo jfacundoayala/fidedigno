@@ -1,4 +1,4 @@
-# Investigación. De dónde salen las reglas de Fidedigno
+# Research. De dónde salen las reglas de Fidedigno
 
 Revisamos cómo se custodian las garantías de alquiler en otros países y qué hacen los productos parecidos. Cada dato tiene su fuente y lo que no pudimos confirmar queda señalado. Fecha de consulta 3/12/2026.
 
