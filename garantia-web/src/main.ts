@@ -802,11 +802,19 @@ function prellenarDemo(): void {
   }
 }
 const campoArbitro = $<HTMLInputElement>("input[name=arbitro]", formCrear);
-void leer<Garantia>("obtener", { id: 1n })
-  .then((g) => {
-    if (!campoArbitro.value) campoArbitro.value = g.terminos.arbitro;
-  })
-  .catch(() => {});
+let arbitroPedido = false;
+/** Se pide recién al abrir "Nueva garantía", así la portada no descarga el SDK de Stellar. */
+function cargarArbitroDemo(): void {
+  if (arbitroPedido) return;
+  arbitroPedido = true;
+  void leer<Garantia>("obtener", { id: 1n })
+    .then((g) => {
+      if (!campoArbitro.value) campoArbitro.value = g.terminos.arbitro;
+    })
+    .catch(() => {
+      arbitroPedido = false;
+    });
+}
 
 /** Huella de los archivos elegidos, o de un texto fijo si no se eligió ninguno. */
 async function huella(archivos: File[], sinArchivos: string): Promise<Uint8Array> {
@@ -1570,6 +1578,7 @@ function ruta(forzar = false): void {
     if (pantallaActual !== "nueva") reiniciarFormulario();
     mostrar("nueva");
     prellenarDemo();
+    cargarArbitroDemo();
     return;
   }
   const venia = pantallaActual;

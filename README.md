@@ -107,12 +107,12 @@ En la cadena solo quedan huellas, montos y direcciones. Nunca nombres, DNI ni fo
 Contratos, solo con Docker y Bash
 
 ```bash
-bash scripts/contratos.sh test                                # 51 pruebas de estados, errores, bordes de plazos y abusos
+bash scripts/contratos.sh test                                # 51 pruebas (50 de la garantía y 1 de la canilla) de estados, errores, bordes de plazos y abusos
 bash scripts/contratos.sh build                               # compila los .wasm en wasm/
 bash scripts/contratos.sh script scripts/garantia-testnet.sh  # despliega en Testnet y recorre los tres casos
 ```
 
-Web, con Node.js 20 o superior
+Web, con Node.js 22.18 o superior
 
 ```bash
 cd garantia-web
@@ -133,7 +133,7 @@ La web usa el despliegue público de Testnet. La forma más rápida es **Probar 
 
 ## Calidad
 
-- **51 pruebas** del contrato y **43 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
+- **51 pruebas** de los contratos (50 de la garantía y 1 de la canilla) y **46 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
 - **Código verificado** en stellar.expert y Stellar Lab.
 - **Lighthouse en celular** con 98 de rendimiento y 100 en accesibilidad, buenas prácticas y SEO.
 - **Revisiones** del contrato con la guía de seguridad de Stellar y Clippy, de la web con la guía de dApps de Stellar, y una auditoría de Devin cuyos hallazgos se corrigieron. Ninguna reemplaza una auditoría externa.
@@ -141,7 +141,7 @@ La web usa el despliegue público de Testnet. La forma más rápida es **Probar 
 ## Estructura
 
 ```
-contracts/garantia     contrato Soroban y sus 51 pruebas
+contracts/garantia     contrato Soroban y sus 50 pruebas
 contracts/pen-prueba   canilla de PEN de prueba, solo Testnet
 garantia-web/          app web (Vite, TypeScript, stellar-sdk y Stellar Wallets Kit)
 scripts/               Docker, despliegue y casos de punta a punta
@@ -154,7 +154,7 @@ Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de a
 
 **Etapa 1. Piloto en Lima**
 - Cinco administradoras de Lima Moderna usan Fidedigno en sus contratos nuevos, con precio y flujo validados junto a ellas.
-- Soles reales con el PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato.
+- Soles reales con el PEN de Anclap, con depósito y retiro bancario por SEP-24 desde la web, después de una auditoría externa del contrato, con pausa de emergencia y un plan ante cualquier congelamiento de fondos por parte del emisor.
 - Devolución automática al vencer el plazo, con un servicio que la ejecuta solo. El contrato ya permite que cualquiera la ejecute y nadie la puede frenar.
 - Avisos automáticos por correo y WhatsApp con el plazo que le queda a cada parte.
 - Árbitros de un centro de arbitraje que firman desde su billetera, con tarifa fija y plazo conocido.
