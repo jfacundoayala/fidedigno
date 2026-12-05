@@ -124,27 +124,13 @@ function vigencia(g: GarantiaFlujo): bigint {
   return g.terminos.plazos.respuesta > DIA ? g.terminos.plazos.respuesta : DIA;
 }
 
-/**
- * Quita las propuestas de salida o prórroga que ya vencieron, con la misma regla
- * del contrato (vencida si ahora > en + vigencia). La red las rechazaría.
- */
-export function vigentes(g: GarantiaFlujo, extra: ExtraFlujo, ahora: bigint): ExtraFlujo {
-  const viva = (en?: bigint) => en === undefined || ahora <= en + vigencia(g);
-  return {
-    ...extra,
-    salida: extra.salida && viva(extra.salida.en) ? extra.salida : undefined,
-    prorroga: extra.prorroga && viva(extra.prorroga.en) ? extra.prorroga : undefined,
-  };
-}
-
 /** Todas las acciones que esta cuenta puede tomar ahora, en orden de prioridad. */
 export function accionesDisponibles(
   g: GarantiaFlujo,
   rol: Rol,
   ahora: bigint,
-  extraCrudo: ExtraFlujo,
+  extra: ExtraFlujo,
 ): Disponible[] {
-  const extra = vigentes(g, extraCrudo, ahora);
   const t = g.terminos;
   const tag = g.estado.tag;
   const out: Disponible[] = [];
@@ -170,8 +156,7 @@ export function accionesDisponibles(
     }
     const antesDelFin = ahora < t.fin_contrato;
     const sinSalidaPendiente = !salida;
-    // Con el alquiler en curso nadie tiene que hacer nada: la salida anticipada va en "Más opciones".
-    if (antesDelFin) add("proponer_salida", "Proponer salida anticipada", false);
+    if (antesDelFin) add("proponer_salida", "Proponer salida anticipada", sinSalidaPendiente);
     else add("registrar_salida", "Registrar salida", sinSalidaPendiente);
     add("proponer_prorroga", "Proponer prórroga", false);
   }
@@ -187,15 +172,7 @@ export function accionesDisponibles(
 
   if (tag === "Reclamada") {
     const vencida = ahora > g.reclamo_en + t.plazos.respuesta;
-    if (vencida) {
-      const etiqueta =
-        rol === "inquilino"
-          ? `Pagar lo reclamado (${soles(g.reclamado)}), venció tu plazo`
-          : rol === "propietario"
-            ? `Cobrar lo reclamado (${soles(g.reclamado)})`
-            : "Ejecutar el reclamo";
-      add("ejecutar_reclamo_firme", etiqueta, true);
-    }
+    if (vencida) add("ejecutar_reclamo_firme", "Ejecutar el reclamo", true);
     else if (rol === "inquilino") {
       add("aceptar_reclamo", `Aceptar reclamo de ${soles(g.reclamado)}`, true);
       add("disputar", "Disputar el reclamo", false);
@@ -238,7 +215,7 @@ export function siguienteAccion(
 ): Siguiente {
   const principal = accionesDisponibles(g, rol, ahoraSeg, extra).find((a) => a.principal);
   if (principal) return { accion: principal.accion, etiqueta: principal.etiqueta };
-  return { accion: "ninguna", etiqueta: "", esperando: esperandoA(g, rol, vigentes(g, extra, ahoraSeg)) };
+  return { accion: "ninguna", etiqueta: "", esperando: esperandoA(g, rol, extra) };
 }
 
 function esperandoA(g: GarantiaFlujo, rol: Rol, extra: ExtraFlujo): Siguiente["esperando"] {

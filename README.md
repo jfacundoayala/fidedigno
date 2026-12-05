@@ -133,7 +133,7 @@ La web usa el despliegue público de Testnet. La forma más rápida es **Probar 
 
 ## Calidad
 
-- **51 pruebas** de los contratos (50 de la garantía y 1 de la canilla) y **46 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
+- **51 pruebas** de los contratos (50 de la garantía y 1 de la canilla) y **43 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
 - **Código verificado** en stellar.expert y Stellar Lab.
 - **Lighthouse en celular** con 98 de rendimiento y 100 en accesibilidad, buenas prácticas y SEO.
 - **Revisiones** del contrato con la guía de seguridad de Stellar y Clippy, de la web con la guía de dApps de Stellar, y una auditoría de Devin cuyos hallazgos se corrigieron. Ninguna reemplaza una auditoría externa.

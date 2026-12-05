@@ -1,7 +1,7 @@
 // Qué muestra la bóveda y de quién es el turno, según el estado de la garantía.
 // Solo TypeScript borrable y sin DOM, para probarlo con `node --test`.
 
-import { vigentes, type ExtraFlujo, type GarantiaFlujo } from "./flujo.ts";
+import type { ExtraFlujo, GarantiaFlujo } from "./flujo.ts";
 
 export interface GarantiaVista extends GarantiaFlujo {
   pagado_dueno: bigint;
@@ -92,7 +92,7 @@ export function turnoDe(g: GarantiaFlujo, extra: ExtraFlujo, ahora: bigint): Tur
     case "Cerrada":
       return { de: null, queHacer: "Garantía cerrada" };
     case "Activa": {
-      const s = vigentes(g, extra, ahora).salida;
+      const s = extra.salida;
       if (!s) return { de: null, queHacer: "Alquiler en curso. Nadie tiene que hacer nada por ahora." };
       const de = s.propone === g.dueno ? "inquilino" : "propietario";
       const vig = t.plazos.respuesta > DIA ? t.plazos.respuesta : DIA;

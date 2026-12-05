@@ -95,30 +95,11 @@ test("Creada: árbitro y observador no tienen acción principal", () => {
 
 // ---------- Activa ----------
 
-test("Activa antes del fin: nadie tiene que hacer nada y la salida anticipada queda como opción", () => {
+test("Activa antes del fin: se propone la salida anticipada", () => {
   for (const rol of ["propietario", "inquilino"] as const) {
     const r = siguienteAccion(garantia("Activa"), rol, T0, {});
-    assert.equal(r.accion, "ninguna");
-    const todas = accionesDisponibles(garantia("Activa"), rol, T0, {}).map((a) => a.accion);
-    assert.ok(todas.includes("proponer_salida"));
+    assert.equal(r.accion, "proponer_salida");
   }
-});
-
-test("Activa con salida o prórroga vencidas: no se ofrece confirmarlas ni se espera", () => {
-  const g = garantia("Activa");
-  const tarde = T0 + 86_400n + 1n;
-  const extra = { salida: { propone: DUENO, en: T0 }, prorroga: { propone: DUENO, nuevo_fin: g.terminos.fin_contrato + 86_400n, en: T0 } };
-  const todas = accionesDisponibles(g, "inquilino", tarde, extra).map((a) => a.accion);
-  assert.ok(!todas.includes("confirmar_salida"));
-  assert.ok(!todas.includes("aceptar_prorroga"));
-  const d = siguienteAccion(g, "propietario", tarde, extra);
-  assert.equal(d.esperando, undefined);
-});
-
-test("Activa con salida justo en el límite todavía se puede confirmar", () => {
-  const g = garantia("Activa");
-  const r = siguienteAccion(g, "inquilino", T0 + 86_400n, { salida: { propone: DUENO, en: T0 } });
-  assert.equal(r.accion, "confirmar_salida");
 });
 
 test("Activa después del fin: se registra la salida", () => {
@@ -227,14 +208,6 @@ test("Reclamada vencida: cualquiera ejecuta el reclamo firme", () => {
   const inq = accionesDisponibles(g, "inquilino", T0 + PLAZO + 1n, {}).map((a) => a.accion);
   assert.ok(!inq.includes("disputar"));
   assert.ok(!inq.includes("proponer_acuerdo"), "el inquilino ya no puede proponer acuerdo fuera de plazo");
-});
-
-test("Reclamada vencida: el botón dice qué pasa con el dinero según quién lo ve", () => {
-  const g = garantia("Reclamada");
-  const tarde = T0 + PLAZO + 1n;
-  assert.match(siguienteAccion(g, "inquilino", tarde, {}).etiqueta, /^Pagar lo reclamado/);
-  assert.match(siguienteAccion(g, "propietario", tarde, {}).etiqueta, /^Cobrar lo reclamado/);
-  assert.equal(siguienteAccion(g, "observador", tarde, {}).etiqueta, "Ejecutar el reclamo");
 });
 
 test("Reclamada con acuerdo de la otra parte: aceptar acuerdo pasa adelante", () => {

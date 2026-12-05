@@ -142,7 +142,7 @@ a {
 }
 
 /* Contenido */
-.app {
+main {
   max-width: 48rem;
   margin: 0 auto;
   padding: 2rem 1.25rem 3rem;
@@ -1084,11 +1084,6 @@ h1 {
   margin: 1rem 0 0;
   font-size: 0.88rem;
   color: rgba(246, 240, 225, 0.72);
-}
-
-/* La bóveda se arma con JavaScript: su lugar queda reservado para que la portada no salte al cargar. */
-.hero-bv {
-  min-height: 23.75rem;
 }
 
 .hero-pasos {
