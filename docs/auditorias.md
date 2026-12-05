@@ -30,7 +30,7 @@ Versión revisada: `main` del 4/12/2026, con el contrato 0.4.0 desplegado y veri
 - **El árbitro tiene límites.** Decide entre cero y lo reclamado, nunca más, y si no resuelve a tiempo todo vuelve al inquilino.
 - **Cada paso deja un evento público**, así la inmobiliaria y las partes pueden seguir la garantía en cualquier explorador.
 
-## Lo que llevamos a la hoja de ruta
+## Lo que llevamos al roadmap
 
 Las revisiones dejaron mejoras para la versión de mainnet. Están en [A dónde vamos](../README.md#a-dónde-vamos).
 
