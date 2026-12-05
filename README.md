@@ -24,7 +24,7 @@
 | **Repositorio** | [github.com/jfacundoayala/fidedigno](https://github.com/jfacundoayala/fidedigno) |
 | Contrato | [`CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC`](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) en Stellar Testnet, con **código verificado** en stellar.expert y "Verified Build" en [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) |
 | **Demo en la red** | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/testnet.md`](docs/evidencia/testnet.md) |
-| **Video demo** | Pendiente |
+| **Video pitch (2:36)** | [Ver en Google Drive](https://drive.google.com/file/d/1lRXuQ_CXteff7f6uQAt75xGKv9CmUq4O/view) · [MP4 1080p en el repo](docs/video/fidedigno-pitch.mp4) |
 | **Demo** | Qué probar en dos minutos y los tres casos reales en [`docs/demo.md`](docs/demo.md) |
 | **Business model** | Quién paga, precios, proyección a 3 años y cómo llegamos al mercado en [`docs/business.md`](docs/business.md) |
 | Roadmap | Metas a corto, mediano y largo plazo en [`docs/roadmap.md`](docs/roadmap.md) |
