@@ -61,7 +61,7 @@ Stellar Raven, el asistente del ecosistema Stellar, fue la base del diseño de F
 
 | Etapa | Qué aportó Raven |
 |---|---|
-| **Idea de negocio** | Comparó la propuesta con el directorio de proyectos, las postulaciones al SCF y los hackatones de Stellar. Ningún proyecto ofrece garantías de alquiler con reglas locales y en soles, y el SCF ya financió alquiler e inmuebles (Mica recibió US$ 138,700 en el SCF #16). Por eso la presentamos como pagos de alquiler en soles y no como un escrow más |
+| **Idea de negocio** | Comparó la propuesta con el directorio de proyectos, las postulaciones al SCF y los hackatones de Stellar. Ningún proyecto ofrece garantías de alquiler con reglas locales y en soles. Por eso la presentamos como pagos de alquiler en soles y no como un escrow más |
 | **Integración con la red** | Encontró el PEN de Anclap, respaldado en soles y con 41,435 cuentas, como moneda para mainnet. Guió el uso del Stellar Asset Contract, del `stellar.toml` (SEP-1) y del build verificado (SEP-55) |
 | **Funciones del contrato** | Su revisión de la versión 0.1 dio origen a la 0.2.0, con plazo mínimo fijado en cada despliegue, huella del laudo en el cierre, cobro por `retirar` cuando un pago no llega y un evento en cada paso |
 | **Camino después del hackatón** | Mapeó Instawards y el Integration Track del SCF como próximos pasos |
