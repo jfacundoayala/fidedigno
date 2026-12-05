@@ -25,6 +25,7 @@
 | Contrato | [`CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC`](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) en Stellar Testnet, con **código verificado** en stellar.expert y "Verified Build" en [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) |
 | **Demo en la red** | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/testnet.md`](docs/evidencia/testnet.md) |
 | **Video pitch (2:36)** | [Ver en Google Drive](https://drive.google.com/file/d/1rhqNlT5w9wITQ_lN25fPm_w4tUj3cpuT/view?usp=sharing) · [MP4 1080p en el repo](docs/video/fidedigno-pitch.mp4) |
+| **Document** | Resumen del proyecto en una página, en la [carpeta pública de Google Drive](https://drive.google.com/drive/folders/1XsZD_8AEpbihOoJTgMdr6wB-RD80t_OG) |
 | **Demo** | Qué probar en dos minutos y los tres casos reales en [`docs/demo.md`](docs/demo.md) |
 | **Business model** | Quién paga, precios, proyección a 3 años y cómo llegamos al mercado en [`docs/business.md`](docs/business.md) |
 | Roadmap | Metas a corto, mediano y largo plazo en [`docs/roadmap.md`](docs/roadmap.md) |
