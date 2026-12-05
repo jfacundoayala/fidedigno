@@ -113,22 +113,20 @@ https://fidedigno-codember.vercel.app
 
 | Pantalla | Para qué sirve |
 |---|---|
-| **Portada** | Explica la idea con una animación de una garantía que vuelve sola |
-| **Crear garantía** | El propietario arma la garantía, adjunta el contrato y el checklist del acta de entrada por ambiente |
-| **Ver una garantía** | Muestra el estado, los montos, las huellas de cada documento, el historial y los botones de cada rol |
-| **Cláusula arbitral** | Genera el texto modelo para el contrato de alquiler |
+| **Portada** | La bóveda animada muestra cómo la garantía queda guardada y vuelve sola |
+| **Probar sin billetera** | Crea un propietario y un inquilino de prueba con soles de prueba, y cambias de rol con un clic |
+| **Mis garantías** | La lista de tus garantías con lo que te toca hacer en cada una |
+| **Nueva garantía** | El propietario arma la garantía y le manda el link al inquilino por WhatsApp |
+| **Ver una garantía** | La bóveda con el estado, un solo botón con la acción que toca y la cuenta regresiva |
+| **Cláusula arbitral** | El texto modelo para el contrato de alquiler |
 
 Los archivos nunca salen del celular o la computadora. La web calcula su huella SHA-256 y solo esa huella viaja al contrato. Nunca nombres, DNI ni fotos.
 
 ### Pruébala en dos minutos
 
-1. Abre **Ver una garantía** y busca la **N.º 1**, la **N.º 2** o la **N.º 3**. Son los tres casos reales de Testnet (laudo, devolución automática y acuerdo).
-2. Para crear una propia, instala Freighter en modo Testnet, fondea la cuenta con Friendbot y toca **Preparar mi billetera**, que habilita los soles de prueba y te da 10,000. Repite con una segunda cuenta, que será el inquilino. Al crear la garantía sale un link para enviarle al inquilino, que lo abre y deposita.
-3. Con la primera cuenta crea una garantía con los **plazos de demo** de tres minutos.
-4. Con la segunda cuenta revisa los términos, deposita y propone la salida.
-5. Vuelve a la primera cuenta y confirma esa salida. Si no reclamas, al vencer la ventana cualquiera puede devolver el 100% al inquilino.
+Los pasos están en la [demo para el jurado](DEMO-JURADO.md).
 
-**Lighthouse en celular.** Rendimiento 88 con 4G lento simulado, accesibilidad 100, buenas prácticas 100 y SEO 100.
+**Web publicada.** Google PageSpeed con 100 en buenas prácticas y SEO y 98 en accesibilidad. Cloudflare URL Scanner sin riesgos.
 
 ---
 
@@ -144,6 +142,10 @@ https://github.com/jfacundoayala/fidedigno
 | `scripts/contratos.sh` | Pruebas, compilación y operación dentro de Docker, sin instalar Rust |
 | `scripts/garantia-testnet.sh` | Despliega en Testnet y recorre los tres casos |
 | `docs/PROYECTO.md` | La historia completa para jurados e inversores |
+| `docs/MODELO-DE-NEGOCIO.md` | Quién paga, precios, proyección y llegada al mercado |
+| `docs/HOJA-DE-RUTA.md` | Metas a corto, mediano y largo plazo |
+| `docs/DEMO-JURADO.md` | Qué probar en dos minutos |
+| `docs/AUDITORIAS.md` | Resultados de cada revisión |
 | `docs/INVESTIGACION.md` | Las fuentes legales y de mercado |
 | `docs/evidencia/GARANTIA-TESTNET.md` | Cada transacción enlazada |
 | `.github/workflows` | CI en cada cambio y el release verificable |
@@ -239,13 +241,7 @@ stateDiagram-v2
 
 Usamos asistencia de IA en la investigación, el código y la documentación, y revisamos las fuentes una por una. El repositorio empezó el 26/11 con otra propuesta del mismo evento, que quedó en la etiqueta `trabajo-previo-verificacion` y de la que la garantía no depende.
 
-## 13. Lo que falta antes de entregar
-
-- [ ] Grabar el video de la demo (dos o tres minutos) y pegar su link en APEX.
-- [ ] Que Daniel pruebe la web con su propia billetera Freighter en Testnet y cuente qué no se entiende.
-- [ ] Cargar la entrega en APEX con el texto de `ENTREGA-APEX.md`.
-
-## 14. A dónde vamos
+## 13. A dónde vamos
 
 Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de alquiler del Perú quede protegida.
 

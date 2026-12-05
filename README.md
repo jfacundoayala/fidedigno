@@ -25,7 +25,11 @@
 | Contrato | [`CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC`](https://stellar.expert/explorer/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) en Stellar Testnet, con **código verificado** en stellar.expert y "Verified Build" en [Stellar Lab](https://lab.stellar.org/r/testnet/contract/CCYHYD6MZ52SONJJWAAXZGETMHC3JQVPEXAQDT6JCQCQMQJLBWURKIFC) |
 | **Demo en la red** | Tres casos completos (reclamo con laudo, devolución automática y acuerdo) con cada transacción en [`docs/evidencia/GARANTIA-TESTNET.md`](docs/evidencia/GARANTIA-TESTNET.md) |
 | **Video demo** | Pendiente |
-| Proyecto completo | Historia, cliente ideal, por qué ahora, por qué nosotros y modelo de negocio en [`docs/PROYECTO.md`](docs/PROYECTO.md) |
+| **Demo para el jurado** | Qué probar en dos minutos y los tres casos reales en [`docs/DEMO-JURADO.md`](docs/DEMO-JURADO.md) |
+| **Modelo de negocio** | Quién paga, precios, proyección a 3 años y cómo llegamos al mercado en [`docs/MODELO-DE-NEGOCIO.md`](docs/MODELO-DE-NEGOCIO.md) |
+| Hoja de ruta | Metas a corto, mediano y largo plazo en [`docs/HOJA-DE-RUTA.md`](docs/HOJA-DE-RUTA.md) |
+| Proyecto completo | Historia, cliente ideal, por qué ahora, por qué nosotros y parte técnica en [`docs/PROYECTO.md`](docs/PROYECTO.md) |
+| Auditorías | Devin, Stellar Raven, revisión de código, Google y Cloudflare en [`docs/AUDITORIAS.md`](docs/AUDITORIAS.md) |
 | Investigación | De dónde sale cada regla y proyectos parecidos en [`docs/INVESTIGACION.md`](docs/INVESTIGACION.md) |
 
 ## Qué hace
@@ -145,12 +149,12 @@ contracts/garantia     contrato Soroban y sus 50 pruebas
 contracts/pen-prueba   canilla de PEN de prueba, solo Testnet
 garantia-web/          app web (Vite, TypeScript, stellar-sdk y Stellar Wallets Kit)
 scripts/               Docker, despliegue y casos de punta a punta
-docs/                  proyecto, investigación, evidencia en Testnet y trabajo previo
+docs/                  proyecto, modelo de negocio, hoja de ruta, demo, auditorías, investigación y evidencia
 ```
 
 ## A dónde vamos
 
-Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de alquiler del Perú quede protegida.
+Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de alquiler del Perú quede protegida. Las metas medibles de cada plazo están en la [hoja de ruta](docs/HOJA-DE-RUTA.md).
 
 **Etapa 1. Piloto en Lima**
 - Cinco administradoras de Lima Moderna usan Fidedigno en sus contratos nuevos, con precio y flujo validados junto a ellas.
