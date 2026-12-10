@@ -21,6 +21,8 @@
 //!   todo vuelve al inquilino.
 //! - Cada cierre suma al historial público de las dos cuentas: una
 //!   reputación de alquiler portátil y verificable, sin datos personales.
+//!   Solo cuentan las garantías con el depósito bloqueado al menos la
+//!   duración mínima fijada al desplegar (30 días en producción).
 //!   Cualquiera puede renovar su almacenamiento con `extender_historial`.
 //! - El cierre por laudo o acuerdo guarda la huella del documento
 //!   (`hash_cierre`).
@@ -57,6 +59,9 @@ pub const MIN_PLAZO: u64 = 120;
 /// Mínimo recomendado para producción: 72 horas. Sin notificaciones, menos de
 /// tres días deja al inquilino expuesto a perder un plazo un fin de semana.
 pub const MIN_PLAZO_PRODUCCION: u64 = 72 * 60 * 60;
+/// Duración mínima recomendada en producción para que una garantía cuente
+/// en el historial: 30 días con el depósito bloqueado.
+pub const MIN_DURACION_PRODUCCION: u64 = 30 * 24 * 60 * 60;
 /// Mínimo de la garantía: S/ 100 (el PEN tiene 7 decimales). Evita inflar
 /// el historial con garantías de centavos.
 pub const MIN_MONTO: i128 = 100 * 10_000_000;
@@ -84,6 +89,8 @@ enum DataKey {
     Token,
     /// Plazo mínimo de este despliegue, fijado en el constructor.
     MinPlazo,
+    /// Duración mínima para contar en el historial, fijada en el constructor.
+    MinDuracion,
     /// Pagos que no se pudieron transferir y esperan `retirar`.
     Retirable(Address),
 }
@@ -211,6 +218,8 @@ pub struct Garantia {
     pub estado: Estado,
     /// Lo que el contrato guarda hoy para esta garantía.
     pub saldo: i128,
+    /// Cuándo se depositó (0 mientras no se depositó).
+    pub deposito_en: u64,
     pub acta_salida: Option<BytesN<32>>,
     pub salida_en: u64,
     pub rubros: Vec<Rubro>,
@@ -391,17 +400,30 @@ impl GarantiaContract {
     /// También se fija el plazo mínimo de reclamo, respuesta y árbitro
     /// (120 s en Testnet para la demo, 72 h en producción). Queda grabado y
     /// nadie lo puede cambiar después.
-    pub fn __constructor(env: Env, token: Address, min_plazo: u64) {
-        if min_plazo < MIN_PLAZO || min_plazo > MAX_PLAZO {
-            panic_with_error!(&env, Error::PlazoInvalido);
+    ///
+    /// Y la duración mínima que una garantía tiene que tener el depósito
+    /// bloqueado para contar en el historial (120 s en Testnet, 30 días en
+    /// producción). También queda grabada.
+    pub fn __constructor(env: Env, token: Address, min_plazo: u64, min_duracion: u64) {
+        for minimo in [min_plazo, min_duracion] {
+            if !(MIN_PLAZO..=MAX_PLAZO).contains(&minimo) {
+                panic_with_error!(&env, Error::PlazoInvalido);
+            }
         }
         env.storage().instance().set(&DataKey::Token, &token);
         env.storage().instance().set(&DataKey::MinPlazo, &min_plazo);
+        env.storage().instance().set(&DataKey::MinDuracion, &min_duracion);
     }
 
     /// El plazo mínimo de este despliegue, en segundos.
     pub fn min_plazo(env: Env) -> u64 {
         env.storage().instance().get(&DataKey::MinPlazo).unwrap()
+    }
+
+    /// Cuánto tiene que durar una garantía, desde el depósito hasta el
+    /// cierre, para contar en el historial. En segundos.
+    pub fn min_duracion(env: Env) -> u64 {
+        env.storage().instance().get(&DataKey::MinDuracion).unwrap()
     }
 
     /// El token que acepta este despliegue.
@@ -430,6 +452,7 @@ impl GarantiaContract {
             terminos: terminos.clone(),
             estado: Estado::Creada,
             saldo: 0,
+            deposito_en: 0,
             acta_salida: None,
             salida_en: 0,
             rubros: Vec::new(&env),
@@ -482,10 +505,11 @@ impl GarantiaContract {
 
         token::TokenClient::new(&env, &g.terminos.token).transfer(
             &g.terminos.inquilino,
-            &env.current_contract_address(),
+            env.current_contract_address(),
             &g.terminos.monto,
         );
         g.saldo = g.terminos.monto;
+        g.deposito_en = env.ledger().timestamp();
         g.estado = Estado::Activa;
         guardar(&env, id, &g);
 
@@ -911,7 +935,8 @@ impl GarantiaContract {
     }
 
     /// Historial público de una cuenta: garantías cerradas como inquilino y
-    /// como dueño, devueltas completas, reclamos y disputas.
+    /// como dueño, devueltas completas, reclamos y disputas. Solo cuenta las
+    /// que duraron al menos `min_duracion`.
     pub fn historial(env: Env, cuenta: Address) -> Historial {
         env.storage()
             .persistent()
@@ -1028,8 +1053,19 @@ fn salir(
     .publish(env);
 }
 
-/// Suma una garantía cerrada al historial de las dos cuentas.
+/// Suma una garantía cerrada al historial de las dos cuentas, si duró al
+/// menos `min_duracion` desde el depósito.
+///
+/// Sin este mínimo, dos cuentas propias fabricaban cierres "devueltos
+/// completos" en segundos y gratis: la plata vuelve entera. Con él, junto
+/// con el monto mínimo (`MIN_MONTO`) y las partes distintas
+/// (`PartesRepetidas`), cada cierre cuesta S/ 100 inmovilizados ese tiempo.
+/// No lo impide: con plata y tiempo reales todavía se puede construir.
 fn anotar_historial(env: &Env, g: &Garantia) {
+    let min_duracion: u64 = env.storage().instance().get(&DataKey::MinDuracion).unwrap();
+    if env.ledger().timestamp().saturating_sub(g.deposito_en) < min_duracion {
+        return;
+    }
     let disputa = g.disputa_en > 0;
 
     let key = DataKey::Historial(g.terminos.inquilino.clone());

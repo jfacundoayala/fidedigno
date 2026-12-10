@@ -308,6 +308,8 @@ export interface Garantia {
   terminos: Terminos;
   estado: Unit<EstadoTag>;
   saldo: bigint;
+  /** Cuándo se depositó (los despliegues viejos no lo tienen). */
+  deposito_en?: bigint;
   acta_salida?: Uint8Array;
   salida_en: bigint;
   rubros: Rubro[];

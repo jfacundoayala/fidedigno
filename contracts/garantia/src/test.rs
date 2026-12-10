@@ -12,6 +12,7 @@ const RENTA: i128 = 3_356 * SOL;
 const MONTO: i128 = 2 * RENTA;
 const HORA: u64 = 3_600;
 const INICIO: u64 = 1_800_000_000;
+const DIA: u64 = 24 * HORA;
 
 struct T<'a> {
     env: Env,
@@ -49,7 +50,10 @@ fn setup<'a>() -> T<'a> {
     StellarAssetClient::new(&env, &sac.address()).mint(&inquilino, &(MONTO * 2));
     let pen = TokenClient::new(&env, &sac.address());
 
-    let id = env.register(GarantiaContract, (sac.address(), MIN_PLAZO));
+    let id = env.register(
+        GarantiaContract,
+        (sac.address(), MIN_PLAZO, MIN_DURACION_PRODUCCION),
+    );
     let c = GarantiaContractClient::new(&env, &id);
     T {
         env,
@@ -87,7 +91,13 @@ fn activa(t: &T) -> u64 {
 
 /// Crea, deposita y hace la salida anticipada con las dos firmas.
 fn en_salida(t: &T) -> u64 {
+    en_salida_tras(t, 0)
+}
+
+/// Como `en_salida`, pero el alquiler dura `segundos` antes de la salida.
+fn en_salida_tras(t: &T, segundos: u64) -> u64 {
     let id = activa(t);
+    avanzar(t, segundos);
     t.c.registrar_salida(&id, &t.inquilino, &h(&t.env, 3));
     t.c.confirmar_salida(&id, &t.dueno, &h(&t.env, 3));
     id
@@ -96,7 +106,7 @@ fn en_salida(t: &T) -> u64 {
 fn avanzar(t: &T, segundos: u64) {
     t.env
         .ledger()
-        .with_mut(|l| l.timestamp = l.timestamp + segundos);
+        .with_mut(|l| l.timestamp += segundos);
 }
 
 fn rubro(t: &T, concepto: Concepto, monto: i128) -> Rubro {
@@ -629,9 +639,9 @@ fn la_prorroga_necesita_las_dos_firmas() {
 #[test]
 fn el_historial_registra_cada_cierre() {
     let t = setup();
-    let a = en_salida(&t);
+    let a = en_salida_tras(&t, MIN_DURACION_PRODUCCION);
     t.c.dar_conformidad(&a);
-    let b = en_salida(&t);
+    let b = en_salida_tras(&t, MIN_DURACION_PRODUCCION);
     t.c.reclamar(&b, &vec![&t.env, rubro(&t, Concepto::Danos, 100 * SOL)]);
     t.c.disputar(&b);
     t.c.laudar(&b, &(50 * SOL), &h(&t.env, 5));
@@ -764,7 +774,7 @@ fn cualquiera_puede_extender_un_historial() {
     let t = setup();
     // Sin historial no hace nada (y no falla).
     t.c.extender_historial(&t.inquilino);
-    let id = en_salida(&t);
+    let id = en_salida_tras(&t, MIN_DURACION_PRODUCCION);
     t.c.dar_conformidad(&id);
     let antes = t.c.historial(&t.inquilino);
     t.c.extender_historial(&t.inquilino);
@@ -778,9 +788,13 @@ fn el_minimo_de_produccion_rechaza_plazos_cortos() {
     env.mock_all_auths();
     let emisor = Address::generate(&env);
     let sac = env.register_stellar_asset_contract_v2(emisor);
-    let id = env.register(GarantiaContract, (sac.address(), MIN_PLAZO_PRODUCCION));
+    let id = env.register(
+        GarantiaContract,
+        (sac.address(), MIN_PLAZO_PRODUCCION, MIN_DURACION_PRODUCCION),
+    );
     let c = GarantiaContractClient::new(&env, &id);
     assert_eq!(c.min_plazo(), MIN_PLAZO_PRODUCCION);
+    assert_eq!(c.min_duracion(), MIN_DURACION_PRODUCCION);
 }
 
 #[test]
@@ -789,7 +803,7 @@ fn no_se_despliega_con_un_minimo_menor_al_piso() {
     let env = Env::default();
     let emisor = Address::generate(&env);
     let sac = env.register_stellar_asset_contract_v2(emisor);
-    env.register(GarantiaContract, (sac.address(), 1u64));
+    env.register(GarantiaContract, (sac.address(), 1u64, MIN_DURACION_PRODUCCION));
 }
 
 #[test]
@@ -970,7 +984,10 @@ fn no_se_despliega_con_un_minimo_mayor_al_tope() {
     let env = Env::default();
     let emisor = Address::generate(&env);
     let sac = env.register_stellar_asset_contract_v2(emisor);
-    env.register(GarantiaContract, (sac.address(), MAX_PLAZO + 1));
+    env.register(
+        GarantiaContract,
+        (sac.address(), MAX_PLAZO + 1, MIN_DURACION_PRODUCCION),
+    );
 }
 
 #[test]
@@ -990,4 +1007,80 @@ fn el_cierre_publica_montos_y_huella() {
         hash: Some(h(&t.env, 5)),
     };
     assert!(ev.events().contains(&esperado.to_xdr(&t.env, &t.c.address)));
+}
+
+#[test]
+fn el_historial_no_se_fabrica_en_minutos() {
+    // El abuso de la auditoría: dueño e inquilino son cuentas de la misma
+    // persona y cierran cinco garantías en un minuto. La plata vuelve
+    // entera, pero ya no suma historial.
+    let t = setup();
+    let saldo = t.pen.balance(&t.inquilino);
+    let vuelta = |espera: u64| {
+        let mut tm = terminos(&t, MIN_MONTO);
+        tm.renta = MIN_MONTO;
+        tm.fin_contrato = t.env.ledger().timestamp() + espera;
+        let id = t.c.crear(&t.dueno, &tm);
+        t.c.depositar(&id, &tm);
+        avanzar(&t, espera + 1);
+        t.c.registrar_salida(&id, &t.inquilino, &h(&t.env, 3));
+        t.c.dar_conformidad(&id);
+        cerrada_cuadra(&t, id);
+    };
+    for _ in 0..5 {
+        vuelta(10);
+    }
+    assert_eq!(t.pen.balance(&t.inquilino), saldo);
+    assert_eq!(t.c.historial(&t.inquilino), Historial::default());
+    assert_eq!(t.c.historial(&t.dueno), Historial::default());
+
+    // El límite que queda: con S/ 100 bloqueados el tiempo mínimo, el
+    // cierre cuenta aunque las dos cuentas sean de la misma persona.
+    vuelta(MIN_DURACION_PRODUCCION);
+    assert_eq!(t.c.historial(&t.inquilino).devueltas_completas, 1);
+    assert_eq!(t.c.historial(&t.dueno).como_dueno, 1);
+}
+
+#[test]
+fn los_bordes_de_la_duracion_minima() {
+    let t = setup();
+    // Un segundo antes del mínimo no cuenta.
+    let a = en_salida_tras(&t, MIN_DURACION_PRODUCCION - 1);
+    assert_eq!(t.c.obtener(&a).deposito_en, INICIO);
+    t.c.dar_conformidad(&a);
+    assert_eq!(t.c.historial(&t.inquilino).como_inquilino, 0);
+
+    // En el segundo exacto, sí.
+    let b = en_salida_tras(&t, MIN_DURACION_PRODUCCION);
+    t.c.dar_conformidad(&b);
+    assert_eq!(t.c.historial(&t.inquilino).como_inquilino, 1);
+
+    // Se mide hasta el cierre: el tiempo con un reclamo abierto también
+    // tiene el depósito bloqueado.
+    let c = en_salida_tras(&t, MIN_DURACION_PRODUCCION - DIA);
+    t.c.reclamar(&c, &vec![&t.env, rubro(&t, Concepto::Danos, 100 * SOL)]);
+    avanzar(&t, DIA);
+    t.c.aceptar_reclamo(&c);
+    let hi = t.c.historial(&t.inquilino);
+    assert_eq!(hi.como_inquilino, 2);
+    assert_eq!(hi.devueltas_completas, 1);
+    assert_eq!(t.c.historial(&t.dueno).con_reclamo, 1);
+}
+
+#[test]
+#[should_panic]
+fn no_se_despliega_con_una_duracion_minima_menor_al_piso() {
+    let env = Env::default();
+    let emisor = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(emisor);
+    env.register(GarantiaContract, (sac.address(), MIN_PLAZO, MIN_PLAZO - 1));
+}
+
+#[test]
+#[should_panic]
+fn no_se_despliega_con_una_duracion_minima_mayor_al_tope() {
+    let env = Env::default();
+    let emisor = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(emisor);
+    env.register(GarantiaContract, (sac.address(), MIN_PLAZO, MAX_PLAZO + 1));
 }
