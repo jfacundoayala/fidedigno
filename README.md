@@ -140,7 +140,7 @@ La web usa el despliegue público de Testnet. La forma más rápida es **Probar 
 
 ## Calidad
 
-- **55 pruebas** de los contratos (54 de la garantía y 1 de la canilla) y **43 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
+- **55 pruebas** de los contratos (54 de la garantía y 1 de la canilla) y **44 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
 - **Código verificado** en stellar.expert y Stellar Lab.
 - **Web publicada** con 100 en buenas prácticas y SEO y 98 en accesibilidad en Google PageSpeed, y sin riesgos en Cloudflare URL Scanner.
 - **Auditorías** con Devin, Stellar Raven, la guía de seguridad de Stellar, una revisión de código en dos ejes y un interrogatorio de 95 preguntas. Ninguna encontró una forma de robar ni de trabar el dinero. El detalle está en [Auditorías](docs/auditorias.md) y la auditoría externa llega antes de mainnet.
