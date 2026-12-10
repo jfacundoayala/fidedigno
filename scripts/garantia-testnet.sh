@@ -56,9 +56,12 @@ fi
 echo "canilla: $CANILLA"
 
 paso "Contrato de garantía"
-# El constructor fija el único token que acepta este despliegue: el PEN.
-GARANTIA=$(stellar contract deploy --wasm wasm/fidedigno_garantia.wasm --source-account gt-dueno --network "$RED" -- --token "$PEN_SAC" --min_plazo 120)
-# En mainnet se desplegaría con --min_plazo 259200 (72 horas).
+# El constructor fija el único token que acepta este despliegue (el PEN), el
+# plazo mínimo y cuánto tiene que durar una garantía para contar en el
+# historial. Con 120 s, un caso que cierra en menos de dos minutos no suma.
+GARANTIA=$(stellar contract deploy --wasm wasm/fidedigno_garantia.wasm --source-account gt-dueno --network "$RED" -- --token "$PEN_SAC" --min_plazo 120 --min_duracion 120)
+# En mainnet se desplegaría con --min_plazo 259200 (72 horas) y
+# --min_duracion 2592000 (30 días).
 echo "garantía: $GARANTIA"
 
 paso "Líneas de confianza y PEN de prueba para dueño, inquilino y árbitro"

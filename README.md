@@ -40,7 +40,9 @@
 3. **Salida.** Antes de la fecha de fin hacen falta las dos firmas sobre la misma acta, así nadie da por terminado el alquiler a espaldas del otro. La prórroga funciona igual.
 4. **Reclamo.** El propietario solo puede descontar renta impaga, servicios, daños o limpieza, cada rubro con la huella de su prueba. **Lo que no reclama vuelve en el acto.** Si no reclama a tiempo, cualquiera ejecuta la devolución del 100%.
 5. **Disputa.** El inquilino acepta o disputa. Se cierra con lo firmado en la conciliación gratuita del MINJUS o con el laudo de un árbitro, que reparte entre cero y lo reclamado. **Si el laudo no llega a tiempo, todo vuelve al inquilino.**
-6. **Historial.** Cada cierre suma a un historial público de la cuenta, sin datos personales, que el inquilino lleva a su próximo alquiler.
+6. **Historial.** Cada garantía cerrada suma a un historial público de la cuenta, sin datos personales, que el inquilino lleva a su próximo alquiler. Solo cuentan las que tuvieron el depósito bloqueado al menos la duración mínima fijada al desplegar (30 días en producción), así nadie fabrica historial cerrando garantías en minutos.
+
+**Límite del historial.** El historial cuenta cierres; no prueba que detrás haya un alquiler real. Con plata y tiempo reales, dos cuentas de la misma persona todavía pueden construirlo: cada cierre le cuesta al menos S/ 100 bloqueados durante la duración mínima. Por eso conviene leerlo junto con las contrapartes y los montos de cada cierre, que son públicos en los eventos del contrato. La duración mínima entra en el próximo despliegue; el contrato publicado hoy en Testnet suma cada cierre.
 
 Cada estado tiene una salida por defecto, así que **nadie puede trabar el dinero quedándose callado**.
 
@@ -112,7 +114,7 @@ En la cadena solo quedan huellas, montos y direcciones. Nunca nombres, DNI ni fo
 Contratos, solo con Docker y Bash
 
 ```bash
-bash scripts/contratos.sh test                                # 51 pruebas (50 de la garantía y 1 de la canilla) de estados, errores, bordes de plazos y abusos
+bash scripts/contratos.sh test                                # 55 pruebas (54 de la garantía y 1 de la canilla) de estados, errores, bordes de plazos y abusos
 bash scripts/contratos.sh build                               # compila los .wasm en wasm/
 bash scripts/contratos.sh script scripts/garantia-testnet.sh  # despliega en Testnet y recorre los tres casos
 ```
@@ -138,7 +140,7 @@ La web usa el despliegue público de Testnet. La forma más rápida es **Probar 
 
 ## Calidad
 
-- **51 pruebas** de los contratos (50 de la garantía y 1 de la canilla) y **43 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
+- **55 pruebas** de los contratos (54 de la garantía y 1 de la canilla) y **44 de la web** (`npm test` en `garantia-web`) en verde, y CI en cada push, con Actions fijadas por commit y dependencias bloqueadas.
 - **Código verificado** en stellar.expert y Stellar Lab.
 - **Web publicada** con 100 en buenas prácticas y SEO y 98 en accesibilidad en Google PageSpeed, y sin riesgos en Cloudflare URL Scanner.
 - **Auditorías** con Devin, Stellar Raven, la guía de seguridad de Stellar, una revisión de código en dos ejes y un interrogatorio de 95 preguntas. Ninguna encontró una forma de robar ni de trabar el dinero. El detalle está en [Auditorías](docs/auditorias.md) y la auditoría externa llega antes de mainnet.
@@ -146,7 +148,7 @@ La web usa el despliegue público de Testnet. La forma más rápida es **Probar 
 ## Estructura
 
 ```
-contracts/garantia     contrato Soroban y sus 50 pruebas
+contracts/garantia     contrato Soroban y sus 54 pruebas
 contracts/pen-prueba   canilla de PEN de prueba, solo Testnet
 garantia-web/          app web (Vite, TypeScript, stellar-sdk y Stellar Wallets Kit)
 scripts/               Docker, despliegue y casos de punta a punta
@@ -163,7 +165,7 @@ Fidedigno ya funciona en Testnet. Este es el camino para que cada garantía de a
 - Devolución automática al vencer el plazo, con un servicio que la ejecuta solo. El contrato ya permite que cualquiera la ejecute y nadie la puede frenar.
 - Avisos automáticos por correo y WhatsApp con el plazo que le queda a cada parte.
 - Árbitros de un centro de arbitraje que firman desde su billetera, con tarifa fija y plazo conocido, elegidos de una lista que las dos partes ven antes de firmar.
-- Plazos mínimos de 72 horas fijados en el contrato de mainnet.
+- Plazos mínimos de 72 horas y 30 días de duración mínima para el historial, fijados en el contrato de mainnet.
 
 **Etapa 2. Fácil para cualquiera**
 - Billeteras con passkeys. El inquilino entra con su huella o su rostro, sin frases secretas.
